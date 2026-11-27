@@ -21,6 +21,9 @@ const
   ClipboardTimeoutMs = 1000
   ClipboardChunkBytes = 64 * 1024
 
+proc XkbSetDetectableAutoRepeat(display: Display, detectable: cint,
+    supported: ptr cint): cint {.cdecl, importc, dynlib: libX11.}
+
 type
   XWindow = x.Window
 
@@ -205,6 +208,9 @@ proc init =
 
   display.initConstants()
   initEventWait()
+
+  var detectableRepeatSupported: cint
+  discard XkbSetDetectableAutoRepeat(display, 1, detectableRepeatSupported.addr)
 
   wmForDecoratedKind =
     if (decoratedAtom = atomIfExist"_MOTIF_WM_HINTS"; decoratedAtom != 0):
