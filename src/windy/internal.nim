@@ -1,4 +1,4 @@
-import common, pixie, std/[random, unicode]
+import common, pixie, std/[random, sets, unicode]
 
 const
   multiClickRadius = 4
@@ -40,6 +40,22 @@ var
 
 proc next*(rand: Rand): int =
   windyRand.rand(int.high)
+
+proc validateWebSocketProtocols*(
+  protocols: openArray[string]
+): string {.raises: [].} =
+  ## Returns an error for names that cannot appear in a WebSocket offer.
+  const TokenChars = {'a' .. 'z', 'A' .. 'Z', '0' .. '9', '!', '#', '$', '%',
+    '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~'}
+  var seen: HashSet[string]
+  for protocol in protocols:
+    if protocol.len == 0:
+      return "WebSocket subprotocol names cannot be empty"
+    for ch in protocol:
+      if ch notin TokenChars:
+        return "WebSocket subprotocol names must be HTTP tokens"
+    if seen.containsOrIncl(protocol):
+      return "WebSocket subprotocol names must be unique"
 
 proc major*(openglVersion: OpenGLVersion): int =
   case openglVersion:

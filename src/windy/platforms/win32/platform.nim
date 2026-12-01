@@ -62,6 +62,10 @@ const
   HTTP_REQUEST_CANCEL = 17
   HTTP_HANDLE_CLOSING = 18
   HTTP_WEBSOCKET_CLOSE = 19
+  HTTP_WEBSOCKET_PROTOCOL_ERROR = 20
+
+  WINHTTP_QUERY_CUSTOM = 65535
+  WebSocketProtocolHeader = "Sec-WebSocket-Protocol"
 
 type
   Window* = ref object
@@ -133,6 +137,7 @@ type
   WebSocketState = object
     httpRequest: HttpRequestHandle
     hWebSocket: HINTERNET
+    protocolError: string
 
     onOpenCalled: bool
     closed: bool
@@ -1941,7 +1946,7 @@ proc centerWindow*(window: Window) =
 
 proc close(handle: HttpRequestHandle) =
   let state = httpRequests.getOrDefault(handle, nil)
-  if state == nil:
+  if state == nil or state.closed:
     return
 
   state.closed = true
@@ -1949,6 +1954,15 @@ proc close(handle: HttpRequestHandle) =
   discard WinHttpCloseHandle(state.hRequest)
   discard WinHttpCloseHandle(state.hConnect)
   discard WinHttpCloseHandle(state.hOpen)
+
+  if state.hRequest == 0:
+    # No request handle exists to send the closing notification.
+    discard PostMessageW(
+      helperWindow,
+      WM_HTTP,
+      HTTP_HANDLE_CLOSING,
+      handle.LPARAM
+    )
 
 proc destroy(handle: HttpRequestHandle) =
   let state = httpRequests.getOrDefault(handle, nil)
@@ -1959,6 +1973,7 @@ proc destroy(handle: HttpRequestHandle) =
 
   if state.responseBody != nil:
     deallocShared(state.responseBody)
+  reset(state.headers)
   deallocShared(state)
 
 proc onHttpError(handle: HttpRequestHandle, msg: string) =
@@ -2584,12 +2599,13 @@ elif compileOption("threads"):
 
   proc close*(handle: WebSocketHandle) {.raises: [].} =
     let state = webSockets.getOrDefault(handle, nil)
-    if state == nil:
+    if state == nil or state.closed:
       return
 
     state.closed = true
 
-    state.httpRequest.cancel()
+    if state.protocolError.len == 0:
+      state.httpRequest.cancel()
 
     discard PostMessageW(
       helperWindow,
@@ -2607,6 +2623,7 @@ elif compileOption("threads"):
 
     if state.buffer != nil:
       deallocShared(state.buffer)
+    reset(state.protocolError)
     deallocShared(state)
 
   proc onWebSocketError(handle: WebSocketHandle, msg: string) =
@@ -2622,11 +2639,65 @@ elif compileOption("threads"):
     if state.onError != nil:
       state.onError(msg)
 
+  proc webSocketNegotiationError(requestState: ptr HttpRequestState): string =
+    ## Checks whether the server selected exactly one of the offered protocols.
+    let offered = requestState.headers[WebSocketProtocolHeader]
+    if offered.len == 0:
+      return
+
+    var
+      name = WebSocketProtocolHeader.wstr()
+      size: DWORD
+      index: DWORD
+    let wideName = cast[ptr WCHAR](name[0].addr)
+    discard WinHttpQueryHeaders(
+      requestState.hRequest,
+      WINHTTP_QUERY_CUSTOM,
+      wideName,
+      nil,
+      size.addr,
+      index.addr
+    )
+    let error = GetLastError()
+    if error == ERROR_WINHTTP_HEADER_NOT_FOUND:
+      return "The server did not select a WebSocket subprotocol"
+    if error != ERROR_INSUFFICIENT_BUFFER:
+      return "WinHttpQueryHeaders error: " & $error
+
+    var buffer = newString(size.int)
+    if WinHttpQueryHeaders(
+      requestState.hRequest,
+      WINHTTP_QUERY_CUSTOM,
+      wideName,
+      buffer[0].addr,
+      size.addr,
+      index.addr
+    ) == 0:
+      return "WinHttpQueryHeaders error: " & $GetLastError()
+
+    let selected = strutils.strip($cast[ptr WCHAR](buffer[0].addr))
+    if selected notin offered.split(", "):
+      return "The server selected an unoffered WebSocket subprotocol"
+
+    size = 0
+    discard WinHttpQueryHeaders(
+      requestState.hRequest,
+      WINHTTP_QUERY_CUSTOM,
+      wideName,
+      nil,
+      size.addr,
+      index.addr
+    )
+    if GetLastError() != ERROR_WINHTTP_HEADER_NOT_FOUND:
+      return "The server returned more than one WebSocket subprotocol header"
+
   proc openWebSocket*(
     url: string,
     deadline = defaultHttpDeadline,
-    noDelay = false
+    noDelay = false,
+    protocols: openArray[string] = []
   ): WebSocketHandle {.raises: [].} =
+    ## Opens a WebSocket and offers the requested subprotocols in order.
     init()
 
     if noDelay:
@@ -2634,11 +2705,6 @@ elif compileOption("threads"):
       discard
 
     let state = cast[ptr WebSocketState](allocShared0(sizeof(WebSocketState)))
-    state.httpRequest = startHttpRequest(
-      url,
-      "GET",
-      deadline = deadline
-    )
 
     var handle: WebSocketHandle
     while true:
@@ -2647,10 +2713,33 @@ elif compileOption("threads"):
         webSockets[handle] = state
         break
 
+    state.protocolError = validateWebSocketProtocols(protocols)
+    if state.protocolError.len > 0:
+      discard PostMessageW(
+        helperWindow,
+        WM_HTTP,
+        HTTP_WEBSOCKET_PROTOCOL_ERROR,
+        handle.LPARAM
+      )
+      return handle
+
+    var headers: seq[HttpHeader]
+    if protocols.len > 0:
+      headers[WebSocketProtocolHeader] = protocols.join(", ")
+    state.httpRequest = startHttpRequest(
+      url,
+      headers = headers,
+      deadline = deadline
+    )
     let requestState = httpRequests.getOrDefault(state.httpRequest)
 
     requestState.onWebSocketUpgrade = proc() =
       if state.closed:
+        return
+
+      let negotiationError = webSocketNegotiationError(requestState)
+      if negotiationError.len > 0:
+        handle.onWebSocketError(negotiationError)
         return
 
       state.hWebSocket = WinHttpWebSocketCompleteUpgrade(
@@ -2700,8 +2789,7 @@ elif compileOption("threads"):
       )
 
     requestState.onError = proc(msg: string) =
-      if state.onError != nil:
-        state.onError(msg)
+      handle.onWebSocketError(msg)
 
     handle
 
@@ -2853,14 +2941,19 @@ elif compileOption("threads"):
 
     state.closed = true
 
+    if state.hWebSocket == 0:
+      handle.destroy()
+      return
+
     discard WinHttpCloseHandle(state.hWebSocket)
 
     if state.onOpenCalled and state.onClose != nil:
       state.onClose()
 
-proc pollHttp*() =
-  ## Polling for HTTP requests happens in the main windows loop.
-  discard
+when not defined(windyUseStdHttp):
+  proc pollHttp*() =
+    ## Polling for HTTP requests happens in the main Windows loop.
+    discard
 
 proc waitEvents*(timeoutMs: int) =
   ## Runs onFrame callbacks, then waits up to timeoutMs and dispatches events.
@@ -2874,11 +2967,14 @@ proc waitEvents*(timeoutMs: int) =
   for window in windows:
     window.state.perFrame = PerFrame()
 
-  if timeoutMs > 0:
+  let timeout =
+    when defined(windyUseStdHttp): httpWaitTimeout(timeoutMs)
+    else: timeoutMs
+  if timeout > 0:
     discard MsgWaitForMultipleObjectsEx(
       0,
       nil,
-      min(timeoutMs, int32.high.int).DWORD,
+      min(timeout, int32.high.int).DWORD,
       AllInputMessages,
       InputAlreadyAvailable
     )
@@ -2890,7 +2986,7 @@ proc waitEvents*(timeoutMs: int) =
       for window in windows:
         discard wndProc(window.hwnd, WM_CLOSE, 0, 0)
     of WM_HTTP:
-      when compileOption("threads"):
+      when compileOption("threads") and not defined(windyUseStdHttp):
         let handle = msg.lParam
         if handle.WebSocketHandle in webSockets:
           case msg.wParam.uint8.int:
@@ -2908,6 +3004,9 @@ proc waitEvents*(timeoutMs: int) =
             )
           of HTTP_WEBSOCKET_CLOSE:
             handle.WebSocketHandle.onWebSocketClose()
+          of HTTP_WEBSOCKET_PROTOCOL_ERROR:
+            let state = webSockets.getOrDefault(handle.WebSocketHandle)
+            handle.WebSocketHandle.onWebSocketError(state.protocolError)
           of HTTP_HANDLE_CLOSING:
             handle.WebSocketHandle.destroy()
           else:
@@ -2938,10 +3037,11 @@ proc waitEvents*(timeoutMs: int) =
       discard TranslateMessage(msg.addr)
       discard DispatchMessageW(msg.addr)
 
-  let now = epochTime()
-  for handle, state in httpRequests:
-    if state.deadline > 0 and state.deadline <= now:
-      handle.onDeadlineExceeded()
+  when not defined(windyUseStdHttp):
+    let now = epochTime()
+    for handle, state in httpRequests:
+      if state.deadline > 0 and state.deadline <= now:
+        handle.onDeadlineExceeded()
 
   let activeWindow = windows.forHandle(GetActiveWindow())
   if activeWindow != nil:

@@ -7,6 +7,8 @@ when defined(windyIosTesting):
   import ios_native_mock as native
 else:
   import uikit as native
+  import networking
+  export networking
 
 when defined(ios) and not defined(windyIosTesting):
   {.compile: "entry.c".}

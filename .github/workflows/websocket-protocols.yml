@@ -1,0 +1,89 @@
+name: WebSocket protocols
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  native:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - name: Linux X11
+          os: ubuntu-latest
+          flags: ""
+          exe: test_ws_protocols
+        - name: Linux direct display
+          os: ubuntu-latest
+          flags: -d:useCpu -d:windyBackends=fbdev,drm
+          exe: test_ws_protocols
+        - name: macOS
+          os: macos-latest
+          flags: ""
+          exe: test_ws_protocols
+        - name: Windows WinHTTP
+          os: windows-latest
+          flags: --threads:on
+          exe: test_ws_protocols.exe
+        - name: Windows std/httpclient
+          os: windows-latest
+          flags: -d:windyUseStdHttp
+          exe: test_ws_protocols.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v5
+    - uses: treeform/setup-nim-action@v6
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.x'
+    - name: Install dependencies
+      shell: bash
+      run: |
+        cd ..
+        nimby create
+        nimby sync windy/nimby.lock
+    - name: Run WebSocket protocol tests
+      shell: bash
+      run: |
+        nim c ${{ matrix.flags }} -o:tests/${{ matrix.exe }} tests/test_ws_protocols.nim
+        python tests/run_ws_protocols.py tests/${{ matrix.exe }}
+
+  browser:
+    name: Emscripten browser
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+    - uses: treeform/setup-nim-action@v6
+    - uses: mymindstorm/setup-emsdk@v14
+    - name: Install dependencies
+      run: |
+        cd ..
+        nimby create
+        nimby sync windy/nimby.lock
+    - name: Install Chromium
+      run: |
+        python3 -m venv .venv
+        .venv/bin/python -m pip install playwright
+        .venv/bin/python -m playwright install --with-deps chromium
+    - name: Run WebSocket protocol tests
+      run: |
+        nim c -d:emscripten tests/test_ws_protocols.nim
+        .venv/bin/python tests/run_ws_protocols.py examples/emscripten/test_ws_protocols.html
+
+  ios:
+    name: iOS simulator
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v5
+    - uses: treeform/setup-nim-action@v6
+    - name: Install dependencies
+      run: |
+        cd ..
+        nimby create
+        nimby sync windy/nimby.lock
+    - name: Run WebSocket protocol tests
+      run: python3 tools/test_ios_websocket_protocols.py

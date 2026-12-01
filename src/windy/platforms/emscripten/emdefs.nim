@@ -283,20 +283,28 @@ EM_JS(const char*, get_platform, (), {
   return buf;
 });
 
-EM_JS(void, windy_websocket_open, (int handle, const char* url), {
+EM_JS(void, windy_websocket_open,
+      (int handle, const char* url, const char* protocols), {
   if (!Module.windyWebSockets) Module.windyWebSockets = {};
+
+  function reportError(msg, constructorFailed) {
+    const len = lengthBytesUTF8(msg) + 1;
+    const ptr = _malloc(len);
+    stringToUTF8(msg, ptr, len);
+    Module._windy_websocket_error_callback(handle, ptr, constructorFailed);
+    _free(ptr);
+  }
 
   const urlUtf8 = UTF8ToString(url);
   let ws;
   try {
-    ws = new WebSocket(urlUtf8);
+    ws = new WebSocket(urlUtf8, JSON.parse(UTF8ToString(protocols)));
   } catch (err) {
     const msg = String(err && err.message ? err.message : err);
-    const len = lengthBytesUTF8(msg) + 1;
-    const ptr = _malloc(len);
-    stringToUTF8(msg, ptr, len);
-    Module._windy_websocket_error_callback(handle, ptr);
-    _free(ptr);
+    // Let the caller attach its error callback before reporting the failure.
+    setTimeout(function() {
+      reportError(msg, 1);
+    }, 0);
     return;
   }
 
@@ -335,12 +343,7 @@ EM_JS(void, windy_websocket_open, (int handle, const char* url), {
   };
 
   ws.onerror = function() {
-    const msg = "WebSocket error";
-    const len = lengthBytesUTF8(msg) + 1;
-    const ptr = _malloc(len);
-    stringToUTF8(msg, ptr, len);
-    Module._windy_websocket_error_callback(handle, ptr);
-    _free(ptr);
+    reportError("WebSocket error", 0);
   };
 
   ws.onclose = function() {
@@ -393,7 +396,12 @@ proc getLocalStorageLength*(key: cstring): cint {.importc: "get_local_storage_le
 proc getLocalStorageInto*(output: cstring, maxLen: cint, key: cstring): cint {.importc: "get_local_storage_into".}
 proc setLocalStorage*(key: cstring, value: cstring) {.importc: "set_local_storage".}
 proc get_platform*(): cstring {.importc.}
-proc windy_websocket_open*(handle: cint, url: cstring) {.importc.}
+proc windy_websocket_open*(
+  handle: cint,
+  url, protocols: cstring
+) {.importc.}
+  ## Opens a browser WebSocket with a JSON array of subprotocols.
+
 proc windy_websocket_send*(
   handle: cint,
   data: cstring,

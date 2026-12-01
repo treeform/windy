@@ -21,6 +21,7 @@ type
 
   WebSocketState = ref object
     url: string
+    protocols: seq[string]
     deadline: float64
     noDelay: bool
     closed: bool
@@ -159,11 +160,15 @@ proc webSocketTasklet(handle: WebSocketHandle) {.async.} =
 
   let state = webSockets.getOrDefault(handle, nil)
   if state.closed:
+    webSockets.del(handle)
     return
 
   var onOpenCalled: bool
   try:
-    state.webSocket = await newWebSocket(state.url)
+    let protocolError = validateWebSocketProtocols(state.protocols)
+    if protocolError.len > 0:
+      raise newException(WebSocketError, protocolError)
+    state.webSocket = await newWebSocket(state.url, state.protocols)
     if state.noDelay and state.webSocket != nil:
       state.webSocket.tcpSocket.setSockOpt(
         OptNoDelay,
@@ -341,12 +346,15 @@ proc `onDownloadProgress=`*(
 proc openWebSocket*(
   url: string,
   deadline = defaultHttpDeadline,
-  noDelay = false
+  noDelay = false,
+  protocols: openArray[string] = []
 ): WebSocketHandle {.raises: [].} =
+  ## Opens a WebSocket with an optional ordered list of subprotocols.
   result = newWebSocketHandle()
 
   let state = webSockets.getOrDefault(result, nil)
   state.url = url
+  state.protocols = @protocols
   state.deadline = deadline
   state.noDelay = noDelay
 
