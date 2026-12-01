@@ -283,13 +283,27 @@ EM_JS(const char*, get_platform, (), {
   return buf;
 });
 
-EM_JS(void, windy_websocket_open, (int handle, const char* url), {
+EM_JS(void, windy_websocket_open, (int handle, const char* url, const char* protocols, const char* refusal), {
   if (!Module.windyWebSockets) Module.windyWebSockets = {};
 
+  // Reported after the caller has had the chance to set its callbacks.
+  const refusalUtf8 = UTF8ToString(refusal);
+  if (refusalUtf8) {
+    setTimeout(function() {
+      const len = lengthBytesUTF8(refusalUtf8) + 1;
+      const ptr = _malloc(len);
+      stringToUTF8(refusalUtf8, ptr, len);
+      Module._windy_websocket_error_callback(handle, ptr);
+      _free(ptr);
+    }, 0);
+    return;
+  }
+
   const urlUtf8 = UTF8ToString(url);
+  const protocolsUtf8 = UTF8ToString(protocols);
   let ws;
   try {
-    ws = new WebSocket(urlUtf8);
+    ws = protocolsUtf8 ? new WebSocket(urlUtf8, protocolsUtf8.split(",")) : new WebSocket(urlUtf8);
   } catch (err) {
     const msg = String(err && err.message ? err.message : err);
     const len = lengthBytesUTF8(msg) + 1;
@@ -393,7 +407,9 @@ proc getLocalStorageLength*(key: cstring): cint {.importc: "get_local_storage_le
 proc getLocalStorageInto*(output: cstring, maxLen: cint, key: cstring): cint {.importc: "get_local_storage_into".}
 proc setLocalStorage*(key: cstring, value: cstring) {.importc: "set_local_storage".}
 proc get_platform*(): cstring {.importc.}
-proc windy_websocket_open*(handle: cint, url: cstring) {.importc.}
+proc windy_websocket_open*(
+  handle: cint, url, protocols, refusal: cstring
+) {.importc.}
 proc windy_websocket_send*(
   handle: cint,
   data: cstring,

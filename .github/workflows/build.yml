@@ -36,6 +36,7 @@ jobs:
       if: matrix.os == 'ubuntu-latest'
       run: WINDY_TEST_BACKENDS=fbdev WINDY_TEST_TARGET=arm nim check tests/test_linux_display.nim
     - run: nim r tests/test_openurl.nim
+    - run: nim r tests/test_websockets.nim
     - run: nim r tests/test_macos.nim
       if: matrix.os == 'macos-latest'
     - name: Test native images and drops

@@ -2625,8 +2625,12 @@ elif compileOption("threads"):
   proc openWebSocket*(
     url: string,
     deadline = defaultHttpDeadline,
-    noDelay = false
+    noDelay = false,
+    protocols = newSeq[string](),
+    headers = newSeq[HttpHeader]()
   ): WebSocketHandle {.raises: [].} =
+    ## Opens a WebSocket. `protocols` are the subprotocols offered and
+    ## `headers` are sent with the opening request.
     init()
 
     if noDelay:
@@ -2634,9 +2638,13 @@ elif compileOption("threads"):
       discard
 
     let state = cast[ptr WebSocketState](allocShared0(sizeof(WebSocketState)))
+    var requestHeaders = headers
+    if protocols.len > 0:
+      requestHeaders["Sec-WebSocket-Protocol"] = protocols.join(", ")
     state.httpRequest = startHttpRequest(
       url,
       "GET",
+      requestHeaders,
       deadline = deadline
     )
 

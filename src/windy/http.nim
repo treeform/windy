@@ -1,8 +1,12 @@
-import common, internal, std/asyncdispatch, std/asyncnet, std/httpclient,
-  std/nativesockets, std/random, std/strutils, std/tables, std/times, ws, zippy
+import common, internal, std/asyncdispatch, std/asyncnet, std/base64,
+  std/httpclient, std/nativesockets, std/random, std/strutils, std/sysrand,
+  std/tables, std/times, std/uri, ws, zippy
 
 when defined(emscripten):
   {.error: "windy/http is not supported on emscripten".}
+
+when defined(ssl):
+  import std/net
 
 type
   HttpRequestState = ref object
@@ -21,6 +25,8 @@ type
 
   WebSocketState = ref object
     url: string
+    protocols: seq[string]
+    headers: seq[HttpHeader]
     deadline: float64
     noDelay: bool
     closed: bool
@@ -154,6 +160,97 @@ proc httpRequestTasklet(handle: HttpRequestHandle) {.async.} =
     if not state.canceled and state.onError != nil:
       state.onError(getCurrentExceptionMsg())
 
+proc upgrade(state: WebSocketState): Future[WebSocket] {.async.} =
+  ## Opens the connection and performs the WebSocket handshake, with the
+  ## subprotocols offered and the request headers the caller asked for.
+  let
+    url = parseUri(state.url)
+    secure = url.scheme == "wss"
+  if url.scheme notin ["ws", "wss"]:
+    raise newException(
+      WebSocketError,
+      "Scheme " & url.scheme & " not supported yet"
+    )
+  for header in state.headers:
+    # A line break in a header would begin another one.
+    if (header.key & header.value).contains({'\r', '\n'}):
+      raise newException(ValueError, "A WebSocket header holds a line break")
+
+  let
+    port =
+      if url.port.len > 0: parseInt(url.port)
+      elif secure: 443
+      else: 80
+    socket = newAsyncSocket()
+  try:
+    if secure:
+      when defined(ssl):
+        newContext(verifyMode = CVerifyPeer).wrapSocket(socket)
+      else:
+        raise newException(
+          WebSocketError,
+          "SSL support is not available. Compile with -d:ssl for wss://"
+        )
+    await socket.connect(url.hostname, Port(port))
+
+    var request =
+      "GET " & (if url.path.len > 0: url.path else: "/") &
+      (if url.query.len > 0: "?" & url.query else: "") & " HTTP/1.1\r\n" &
+      "Host: " & url.hostname &
+      (if url.port.len > 0: ":" & url.port else: "") & "\r\n" &
+      "Upgrade: websocket\r\n" &
+      "Connection: Upgrade\r\n" &
+      "Sec-WebSocket-Version: 13\r\n" &
+      "Sec-WebSocket-Key: " & base64.encode(urandom(16)) & "\r\n"
+    if state.protocols.len > 0:
+      request.add(
+        "Sec-WebSocket-Protocol: " & state.protocols.join(", ") & "\r\n"
+      )
+    for header in state.headers:
+      request.add(header.key & ": " & header.value & "\r\n")
+    await socket.send(request & "\r\n")
+
+    let status = (await socket.recvLine()).splitWhitespace()
+    if status.len < 2 or not status[0].startsWith("HTTP/"):
+      raise newException(
+        WebSocketFailedUpgradeError,
+        "Failed to Upgrade (Possibly Connected to non-WebSocket url)"
+      )
+    var upgraded, protocol: string
+    while true:
+      let line = await socket.recvLine()
+      if line.len == 0:
+        raise newException(WebSocketFailedUpgradeError, "Failed to Upgrade")
+      if line == "\r\n":
+        break
+      let parts = line.split(':', 1)
+      if parts.len == 2:
+        case parts[0].strip().toLowerAscii()
+        of "upgrade": upgraded = parts[1].strip()
+        of "sec-websocket-protocol": protocol = parts[1].strip()
+        else: discard
+    if status[1] != "101" or upgraded.toLowerAscii() != "websocket":
+      raise newException(
+        WebSocketFailedUpgradeError,
+        "Failed to Upgrade (HTTP " & status[1] & ")"
+      )
+    if state.protocols.len > 0 and protocol notin state.protocols:
+      raise newException(
+        WebSocketProtocolMismatchError,
+        "Protocol mismatch (expected: " & $state.protocols &
+          ", got: " & protocol & ")"
+      )
+
+    return WebSocket(
+      tcpSocket: socket,
+      masked: true,
+      readyState: Open,
+      protocol: protocol
+    )
+  except:
+    socket.close()
+    raise
+
 proc webSocketTasklet(handle: WebSocketHandle) {.async.} =
   await sleepAsync(0) # Sleep until next poll
 
@@ -163,7 +260,7 @@ proc webSocketTasklet(handle: WebSocketHandle) {.async.} =
 
   var onOpenCalled: bool
   try:
-    state.webSocket = await newWebSocket(state.url)
+    state.webSocket = await state.upgrade()
     if state.noDelay and state.webSocket != nil:
       state.webSocket.tcpSocket.setSockOpt(
         OptNoDelay,
@@ -341,12 +438,18 @@ proc `onDownloadProgress=`*(
 proc openWebSocket*(
   url: string,
   deadline = defaultHttpDeadline,
-  noDelay = false
+  noDelay = false,
+  protocols = newSeq[string](),
+  headers = newSeq[HttpHeader]()
 ): WebSocketHandle {.raises: [].} =
+  ## Opens a WebSocket. `protocols` are the subprotocols offered, of which
+  ## the server must accept one. `headers` are sent with the opening request.
   result = newWebSocketHandle()
 
   let state = webSockets.getOrDefault(result, nil)
   state.url = url
+  state.protocols = protocols
+  state.headers = headers
   state.deadline = deadline
   state.noDelay = noDelay
 

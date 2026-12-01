@@ -1215,9 +1215,13 @@ proc windy_websocket_close_callback(handle: cint) {.cdecl, exportc.} =
 proc openWebSocket*(
   url: string,
   deadline = defaultHttpDeadline,
-  noDelay = false
+  noDelay = false,
+  protocols = newSeq[string](),
+  headers = newSeq[HttpHeader]()
 ): WebSocketHandle {.raises: [].} =
-  ## Opens a browser WebSocket.
+  ## Opens a browser WebSocket, offering `protocols`. A browser cannot send
+  ## request headers on a WebSocket, so one opened with `headers` fails with
+  ## an error instead of connecting without them.
   init()
   if noDelay:
     # Browsers do not expose TCP_NODELAY for WebSocket connections.
@@ -1236,7 +1240,17 @@ proc openWebSocket*(
       epochTime() + deadline.float64
     else:
       -1
-  windy_websocket_open(result.int.cint, url.cstring)
+  windy_websocket_open(
+    result.int.cint,
+    url.cstring,
+    protocols.join(",").cstring,
+    (
+      if headers.len > 0:
+        "Browsers cannot send WebSocket request headers"
+      else:
+        ""
+    ).cstring
+  )
 
 proc close*(handle: WebSocketHandle) {.raises: [].} =
   ## Closes a browser WebSocket.
