@@ -6,7 +6,70 @@ when defined(emscripten):
   {.error: "windy/http is not supported on emscripten".}
 
 when defined(ssl):
-  import std/net
+  import std/net, std/openssl
+
+  # asyncnet verifies a certificate's chain but never whose certificate it
+  # is, so any trusted certificate would pass for any host. This verify
+  # callback also requires the peer's certificate to name the host asked for.
+  proc X509_STORE_CTX_get_error_depth(store: pointer): cint
+    {.cdecl, dynlib: DLLUtilName, importc.}
+  proc X509_STORE_CTX_get_current_cert(store: pointer): PX509
+    {.cdecl, dynlib: DLLUtilName, importc.}
+  proc X509_STORE_CTX_get_ex_data(store: pointer, index: cint): pointer
+    {.cdecl, dynlib: DLLUtilName, importc.}
+  proc X509_STORE_CTX_set_error(store: pointer, error: cint)
+    {.cdecl, dynlib: DLLUtilName, importc.}
+  proc SSL_get_ex_data_X509_STORE_CTX_idx(): cint
+    {.cdecl, dynlib: DLLSSLName, importc.}
+
+  proc verifyHost(preverified: int, store: pointer): int {.cdecl.} =
+    ## Runs for each certificate of the chain, the peer's own last.
+    if preverified != 1 or X509_STORE_CTX_get_error_depth(store) != 0:
+      return preverified
+    let
+      ssl = cast[SslPtr](X509_STORE_CTX_get_ex_data(
+        store, SSL_get_ex_data_X509_STORE_CTX_idx()
+      ))
+      host = SSL_get_servername(ssl)
+    if host.isNil:
+      # Connections to an address send no name to compare with.
+      return 1
+    const
+      alwaysCheckSubject = 0x1.cuint
+      hostnameMismatch = 62.cint
+    if X509_check_host(
+      X509_STORE_CTX_get_current_cert(store),
+      host,
+      host.len.cint,
+      alwaysCheckSubject,
+      nil
+    ) == 1:
+      return 1
+    X509_STORE_CTX_set_error(store, hostnameMismatch)
+    return 0
+
+  var hostVerifyingContext: SslContext
+
+  proc tlsContext(): SslContext =
+    ## The context of every TLS connection made here.
+    if hostVerifyingContext == nil:
+      hostVerifyingContext = newContext(verifyMode = CVerifyPeer)
+      SSL_CTX_set_verify(
+        hostVerifyingContext.context, SSL_VERIFY_PEER, verifyHost
+      )
+    hostVerifyingContext
+
+  proc requireVerified(socket: AsyncSocket, host: string) =
+    ## asyncnet returns from a failed handshake without raising, so ask.
+    let certificate = socket.sslHandle.SSL_get_peer_certificate()
+    if certificate.isNil:
+      raise newException(SslError, "No verified TLS connection to " & host)
+    X509_free(certificate)
+    if socket.sslHandle.SSL_get_verify_result() != 0:
+      raise newException(
+        SslError,
+        "The TLS certificate is not a trusted one for " & host
+      )
 
 type
   HttpRequestState = ref object
@@ -97,7 +160,10 @@ proc httpRequestTasklet(handle: HttpRequestHandle) {.async.} =
   if state.canceled:
     return
 
-  state.client = newAsyncHttpClient()
+  when defined(ssl):
+    state.client = newAsyncHttpClient(sslContext = tlsContext())
+  else:
+    state.client = newAsyncHttpClient()
 
   let onProgressChanged = proc(total, progress, speed: BiggestInt) {.async.} =
     if not state.canceled and state.onDownloadProgress != nil:
@@ -185,13 +251,16 @@ proc upgrade(state: WebSocketState): Future[WebSocket] {.async.} =
   try:
     if secure:
       when defined(ssl):
-        newContext(verifyMode = CVerifyPeer).wrapSocket(socket)
+        tlsContext().wrapSocket(socket)
       else:
         raise newException(
           WebSocketError,
           "SSL support is not available. Compile with -d:ssl for wss://"
         )
     await socket.connect(url.hostname, Port(port))
+    when defined(ssl):
+      if secure:
+        socket.requireVerified(url.hostname)
 
     var request =
       "GET " & (if url.path.len > 0: url.path else: "/") &
