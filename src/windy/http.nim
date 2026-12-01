@@ -36,6 +36,7 @@ let httpDispatcher = newDispatcher()
 var
   httpRequests: Table[HttpRequestHandle, HttpRequestState]
   webSockets: Table[WebSocketHandle, WebSocketState]
+  closingSockets: seq[WebSocket]
 
 template usingHttpDispatcher(body: untyped) =
   let prevDispatcher = getGlobalDispatcher()
@@ -75,14 +76,13 @@ proc cancel*(handle: HttpRequestHandle) {.raises: [].} =
 
 proc close*(handle: WebSocketHandle) {.raises: [].} =
   let state = webSockets.getOrDefault(handle, nil)
-  if state == nil:
+  if state == nil or state.closed:
     return
   state.closed = true
   if state.webSocket != nil:
-    try:
-      state.webSocket.hangup()
-    except:
-      discard
+    # Close on Windy's dispatcher so pending I/O is unregistered and completed
+    # there before control returns to the application's dispatcher.
+    closingSockets.add state.webSocket
 
 proc httpRequestTasklet(handle: HttpRequestHandle) {.async.} =
   await sleepAsync(0) # Sleep until next poll
@@ -159,6 +159,7 @@ proc webSocketTasklet(handle: WebSocketHandle) {.async.} =
 
   let state = webSockets.getOrDefault(handle, nil)
   if state.closed:
+    webSockets.del(handle)
     return
 
   var onOpenCalled: bool
@@ -243,6 +244,12 @@ proc startTasklet(handle: WebSocketHandle) =
 
 proc pollHttp*() =
   usingHttpDispatcher:
+    for socket in closingSockets:
+      try:
+        socket.hangup()
+      except:
+        discard
+    closingSockets.setLen(0)
     if hasPendingOperations():
       poll(0)
 

@@ -123,7 +123,6 @@ proc main() =
   ws.onMessage = proc(msg: string, kind: WebSocketMessageKind) =
     clientReceived = kind == windy.BinaryMessage and msg == TestReply
     clientReply = msg
-    ws.close()
 
   ws.onClose = proc() =
     clientClosed = true
@@ -137,6 +136,8 @@ proc main() =
     doAssert serverHasReceived(), "Mummy should receive Windy binary message"
     doAssert clientReply == TestReply, "Windy should receive Mummy reply"
 
+    # Close outside a Windy callback while a socket read is pending.
+    ws.close()
     pollUntil(proc(): bool = clientClosed and serverHasClosed(), server)
     doAssert clientClosed, "Windy should receive a close event"
     doAssert serverHasClosed(), "Mummy should receive a close event"
