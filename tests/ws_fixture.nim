@@ -9,6 +9,7 @@ const
   WebSocketGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 type
+  FixtureServer* = tuple[server: Server, port: Port]
   Route = enum
     Legacy = "/legacy"
     Selected = "/selected"
@@ -128,8 +129,6 @@ proc fixtureHttp(request: Request) {.gcsafe.} =
   ## Routes a standalone server request.
   if not fixtureRequest(request):
     request.respond(404)
-
-type FixtureServer* = tuple[server: Server, port: Port]
 
 proc newFixture*(): FixtureServer =
   ## Creates a loopback fixture for the native test or simulator runner.

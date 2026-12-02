@@ -7,7 +7,7 @@ when defined(emscripten):
     importc, header: "<emscripten.h>".}
   proc emscripten_run_script(script: cstring) {.
     importc, header: "<emscripten.h>".}
-else:
+elif not defined(windows):
   import std/os
 
 const

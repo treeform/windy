@@ -40,11 +40,15 @@ var
 
 template usingHttpDispatcher(body: untyped) =
   let prevDispatcher = getGlobalDispatcher()
-  setGlobalDispatcher(httpDispatcher)
-  try:
+  if prevDispatcher == httpDispatcher:
+    # WebSocket callbacks can send while Windy's dispatcher is already active.
     body
-  finally:
-    setGlobalDispatcher(prevDispatcher)
+  else:
+    setGlobalDispatcher(httpDispatcher)
+    try:
+      body
+    finally:
+      setGlobalDispatcher(prevDispatcher)
 
 proc newHttpRequestHandle(): HttpRequestHandle =
   let state = HttpRequestState()
