@@ -6,11 +6,12 @@ nim	initialized	windy/internal.html#initialized	var initialized		37
 nim	platformDoubleClickInterval	windy/internal.html#platformDoubleClickInterval	var platformDoubleClickInterval		38
 nim	windyRand	windy/internal.html#windyRand	var windyRand		39
 nim	next	windy/internal.html#next,Rand	proc next(rand: Rand): int		41
-nim	major	windy/internal.html#major,OpenGLVersion	proc major(openglVersion: OpenGLVersion): int		44
-nim	minor	windy/internal.html#minor,OpenGLVersion	proc minor(openglVersion: OpenGLVersion): int		58
-nim	handleButtonPressTemplate	windy/internal.html#handleButtonPressTemplate.t	template handleButtonPressTemplate()		72
-nim	handleButtonReleaseTemplate	windy/internal.html#handleButtonReleaseTemplate.t	template handleButtonReleaseTemplate()		142
-nim	clearButtonsTemplate	windy/internal.html#clearButtonsTemplate.t	template clearButtonsTemplate()		156
-nim	handleRuneTemplate	windy/internal.html#handleRuneTemplate.t	template handleRuneTemplate()		161
-nim	handleTextInputTemplate	windy/internal.html#handleTextInputTemplate.t,string	template handleTextInputTemplate(value: string)		171
-nim	addDefaultHeaders	windy/internal.html#addDefaultHeaders,seq[HttpHeader]	proc addDefaultHeaders(headers: var seq[HttpHeader])		182
+nim	validateWebSocketProtocols	windy/internal.html#validateWebSocketProtocols,openArray[string]	proc validateWebSocketProtocols(protocols: openArray[string]): string		44
+nim	major	windy/internal.html#major,OpenGLVersion	proc major(openglVersion: OpenGLVersion): int		60
+nim	minor	windy/internal.html#minor,OpenGLVersion	proc minor(openglVersion: OpenGLVersion): int		74
+nim	handleButtonPressTemplate	windy/internal.html#handleButtonPressTemplate.t	template handleButtonPressTemplate()		88
+nim	handleButtonReleaseTemplate	windy/internal.html#handleButtonReleaseTemplate.t	template handleButtonReleaseTemplate()		158
+nim	clearButtonsTemplate	windy/internal.html#clearButtonsTemplate.t	template clearButtonsTemplate()		172
+nim	handleRuneTemplate	windy/internal.html#handleRuneTemplate.t	template handleRuneTemplate()		177
+nim	handleTextInputTemplate	windy/internal.html#handleTextInputTemplate.t,string	template handleTextInputTemplate(value: string)		187
+nim	addDefaultHeaders	windy/internal.html#addDefaultHeaders,seq[HttpHeader]	proc addDefaultHeaders(headers: var seq[HttpHeader])		198

@@ -2489,7 +2489,9 @@
           </ul></dd>
 <dt><a name="openWebSocket" href="#openWebSocket"><span>openWebSocket:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="http: proc openWebSocket(url: string; deadline = defaultHttpDeadline; noDelay = false): WebSocketHandle" href="windy/http.html#openWebSocket%2Cstring">http: proc openWebSocket(url: string; deadline = defaultHttpDeadline; noDelay = false): WebSocketHandle</a></li>
+          data-doc-search-tag="http: proc openWebSocket(url: string; deadline = defaultHttpDeadline; noDelay = false;
+              protocols: openArray[string] = []): WebSocketHandle" href="windy/http.html#openWebSocket%2Cstring%2CopenArray%5Bstring%5D">http: proc openWebSocket(url: string; deadline = defaultHttpDeadline; noDelay = false;
+              protocols: openArray[string] = []): WebSocketHandle</a></li>
           </ul></dd>
 <dt><a name="OperationNotAllowedCursor" href="#OperationNotAllowedCursor"><span>OperationNotAllowedCursor:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -3112,6 +3114,10 @@
 <dt><a name="validateRegions" href="#validateRegions"><span>validateRegions:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
           data-doc-search-tag="pixels: proc validateRegions(width, height: int; regions: array[2, PixelRegion])" href="windy/platforms/linux/native/pixels.html#validateRegions%2Cint%2Cint%2Carray%5B%2CPixelRegion%5D">pixels: proc validateRegions(width, height: int; regions: array[2, PixelRegion])</a></li>
+          </ul></dd>
+<dt><a name="validateWebSocketProtocols" href="#validateWebSocketProtocols"><span>validateWebSocketProtocols:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="internal: proc validateWebSocketProtocols(protocols: openArray[string]): string" href="windy/internal.html#validateWebSocketProtocols%2CopenArray%5Bstring%5D">internal: proc validateWebSocketProtocols(protocols: openArray[string]): string</a></li>
           </ul></dd>
 <dt><a name="VisibilityChangeMask" href="#VisibilityChangeMask"><span>VisibilityChangeMask:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -11105,7 +11111,7 @@
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-11-20 19:45:44 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-02 00:45:56 UTC</small>
       </div>
     </div>
   </div>
