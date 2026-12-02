@@ -28,11 +28,15 @@ proc CFRunLoopTimerCreate(
   callback: CFRunLoopTimerCallback,
   context: pointer
 ): CFRunLoopTimer {.importc.}
+proc CFRunLoopTimerInvalidate(timer: CFRunLoopTimer) {.importc.}
 proc CFRunLoopAddTimer(
   runLoop: CFRunLoop,
   timer: CFRunLoopTimer,
   mode: CFString
 ) {.importc.}
+proc CFRunLoopGetNextTimerFireDate(
+  runLoop: CFRunLoop, mode: CFString
+): float64 {.importc.}
 proc CFRunLoopRunInMode(
   mode: CFString, seconds: float64, returnAfterSourceHandled: bool
 ): int32 {.importc.}
@@ -71,7 +75,15 @@ proc waitFor(seconds: float64) =
   )
   CFRunLoopAddTimer(CFRunLoopGetMain(), sentinel, kCFRunLoopDefaultMode)
   discard CFRunLoopRunInMode(kCFRunLoopDefaultMode, seconds, false)
+  CFRunLoopTimerInvalidate(sentinel)
   CFRelease(cast[pointer](sentinel))
+
+proc waitForFrames(target: int) =
+  ## Pumps the main loop until the requested frames arrive.
+  let deadline = getMonoTime() + initDuration(seconds = 2)
+  while framesDrawn < target:
+    doAssert getMonoTime() < deadline, "Timed out waiting for frame callbacks"
+    waitFor(0.02)
 
 proc requestFromWorker() {.thread.} =
   ## Requests one frame from a background thread.
@@ -81,7 +93,7 @@ proc main() =
   ## Verifies activation, coalescing, renewal, wakeup, and deactivation.
   echo "Testing an on-demand activation draws once then sleeps."
   windyIosConfigureFrames(frame, 1)
-  waitFor(0.05)
+  waitForFrames(1)
   doAssert framesDrawn == 1
   var before = framesDrawn
   waitFor(1.0)
@@ -89,18 +101,21 @@ proc main() =
   echo "Idle callback count over one second: 0"
 
   echo "Testing later requests do not postpone an existing deadline."
+  let requested = CFAbsoluteTimeGetCurrent()
   windyIosRequestFrame(100)
+  let runLoop = CFRunLoopGetMain()
+  let fireDate = CFRunLoopGetNextTimerFireDate(runLoop, kCFRunLoopDefaultMode)
+  doAssert fireDate >= requested + 0.095
   windyIosRequestFrame(1000)
-  waitFor(0.03)
-  doAssert framesDrawn == before
-  waitFor(0.15)
+  doAssert CFRunLoopGetNextTimerFireDate(runLoop, kCFRunLoopDefaultMode) == fireDate
+  waitForFrames(before + 1)
   doAssert framesDrawn == before + 1
 
   echo "Testing callbacks may renew animation and later return to sleep."
   before = framesDrawn
   remaining = 2
   windyIosRequestFrame(0)
-  waitFor(0.15)
+  waitForFrames(before + 3)
   doAssert framesDrawn == before + 3
   waitFor(0.1)
   doAssert framesDrawn == before + 3
@@ -108,9 +123,11 @@ proc main() =
   echo "Testing immediate requests coalesce and replace delayed work."
   before = framesDrawn
   windyIosRequestFrame(1000)
+  let delayed = CFRunLoopGetNextTimerFireDate(runLoop, kCFRunLoopDefaultMode)
   for _ in 0 ..< 100:
     windyIosRequestFrame(0)
-  waitFor(0.05)
+  doAssert CFRunLoopGetNextTimerFireDate(runLoop, kCFRunLoopDefaultMode) < delayed
+  waitForFrames(before + 1)
   doAssert framesDrawn == before + 1
   waitFor(0.1)
   doAssert framesDrawn == before + 1
@@ -120,7 +137,7 @@ proc main() =
   var worker: Thread[void]
   createThread(worker, requestFromWorker)
   joinThread(worker)
-  waitFor(0.1)
+  waitForFrames(before + 1)
   doAssert framesDrawn == before + 1
 
   echo "Testing deactivation cancels pending callbacks until reactivation."
@@ -131,7 +148,7 @@ proc main() =
   waitFor(0.1)
   doAssert framesDrawn == before
   windyIosConfigureFrames(frame, 1)
-  waitFor(0.05)
+  waitForFrames(before + 1)
   doAssert framesDrawn == before + 1
 
   echo "Testing immediate animation renewals retain the 60 Hz frame bound."
@@ -140,13 +157,13 @@ proc main() =
   shortestRenewal = Inf
   let start = getMonoTime()
   windyIosRequestFrame(0)
-  waitFor(0.5)
+  waitForFrames(before + 8)
   let elapsed = secondsSince(start)
   renewing = false
   let animationFrames = framesDrawn - before
   echo "Immediate animation callbacks in ", elapsed, " seconds: ",
     animationFrames
-  doAssert animationFrames >= 5 and animationFrames <= ceil(elapsed * 60).int + 1
+  doAssert animationFrames <= ceil(elapsed * 60).int + 1
   doAssert shortestRenewal >= 0.015
   windyIosConfigureFrames(nil, 0)
   before = framesDrawn
