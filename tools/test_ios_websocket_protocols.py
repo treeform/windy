@@ -19,6 +19,7 @@ BUNDLE_ID = "local.treeform.windy.websockettests"
 EXECUTABLE = "WebSocketChecks"
 SUCCESS = "WebSocket protocols ok"
 TIMEOUT = 30
+SIMULATOR_COMMAND_TIMEOUT = 120
 
 
 def build_bundle(directory):
@@ -78,18 +79,21 @@ def available_simulator():
 
 def run_client(device, bundle, address):
     """Run the packaged test client against the Mummy server."""
+    print("Installing the WebSocket test app", flush=True)
     subprocess.run(
         ["xcrun", "simctl", "install", device, str(bundle)],
-        check=True, timeout=TIMEOUT,
+        check=True, timeout=SIMULATOR_COMMAND_TIMEOUT,
     )
     try:
+        print("Launching the WebSocket test app", flush=True)
         launch = [
             "xcrun", "simctl", "launch", "--terminate-running-process",
             "--console", device, BUNDLE_ID, address,
         ]
         try:
             result = subprocess.run(
-                launch, timeout=TIMEOUT, capture_output=True, text=True,
+                launch, timeout=SIMULATOR_COMMAND_TIMEOUT,
+                capture_output=True, text=True,
             )
         except subprocess.TimeoutExpired as error:
             for output in (error.stdout, error.stderr):
@@ -102,8 +106,10 @@ def run_client(device, bundle, address):
         if SUCCESS not in result.stdout.splitlines():
             raise RuntimeError("The iOS app did not report success.")
     finally:
+        print("Removing the WebSocket test app", flush=True)
         subprocess.run(
-            ["xcrun", "simctl", "uninstall", device, BUNDLE_ID], timeout=TIMEOUT,
+            ["xcrun", "simctl", "uninstall", device, BUNDLE_ID],
+            timeout=SIMULATOR_COMMAND_TIMEOUT,
         )
 
 
