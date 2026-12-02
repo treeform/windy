@@ -16,7 +16,7 @@ const
   TestMessage = "windy\0ping"
   Timeout = 5.0
 
-proc pollUntil(done: proc(): bool, path: string) =
+proc pollUntil*(done: proc(): bool, path: string) =
   ## Polls the active backend until the socket reports the expected event.
   let deadline = epochTime() + Timeout
   while not done():

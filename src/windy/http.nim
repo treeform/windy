@@ -37,6 +37,7 @@ let httpDispatcher = newDispatcher()
 var
   httpRequests: Table[HttpRequestHandle, HttpRequestState]
   webSockets: Table[WebSocketHandle, WebSocketState]
+  pendingWebSocketCloses: seq[WebSocket]
 
 template usingHttpDispatcher(body: untyped) =
   let prevDispatcher = getGlobalDispatcher()
@@ -79,15 +80,13 @@ proc cancel*(handle: HttpRequestHandle) {.raises: [].} =
     discard
 
 proc close*(handle: WebSocketHandle) {.raises: [].} =
+  ## Stops the WebSocket and schedules socket cleanup on Windy's dispatcher.
   let state = webSockets.getOrDefault(handle, nil)
-  if state == nil:
+  if state == nil or state.closed:
     return
   state.closed = true
   if state.webSocket != nil:
-    try:
-      state.webSocket.hangup()
-    except:
-      discard
+    pendingWebSocketCloses.add(state.webSocket)
 
 proc httpRequestTasklet(handle: HttpRequestHandle) {.async.} =
   await sleepAsync(0) # Sleep until next poll
@@ -187,6 +186,8 @@ proc webSocketTasklet(handle: WebSocketHandle) {.async.} =
         state.onOpen()
       while not state.closed:
         let (opcode, data) = await state.webSocket.receivePacket()
+        if state.closed:
+          break
         case opcode:
         of Text:
           if state.onMessage != nil:
@@ -252,6 +253,14 @@ proc startTasklet(handle: WebSocketHandle) =
 
 proc pollHttp*() =
   usingHttpDispatcher:
+    # Closing outstanding I/O must use the dispatcher's socket registration.
+    let pending = move(pendingWebSocketCloses)
+    for socket in pending:
+      if socket.readyState != Closed:
+        try:
+          socket.hangup()
+        except:
+          discard
     if hasPendingOperations():
       poll(0)
 
@@ -273,6 +282,8 @@ proc pollHttp*() =
 
 proc httpWaitTimeout*(timeoutMs: int): int =
   ## Keeps asynchronous network progress responsive during native event waits.
+  if pendingWebSocketCloses.len > 0:
+    return 0
   result = clamp(timeoutMs, 0, int32.high.int)
   usingHttpDispatcher:
     if hasPendingOperations():

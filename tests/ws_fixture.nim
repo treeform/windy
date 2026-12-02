@@ -20,6 +20,7 @@ var
   lock: Lock
   visited: set[Route]
   unexpectedRequests: int
+  closedSockets: int
 
 initLock(lock)
 
@@ -28,6 +29,12 @@ proc resetFixture*() =
   withLock lock:
     visited = {}
     unexpectedRequests = 0
+    closedSockets = 0
+
+proc fixtureCloseCount*(): int =
+  ## Returns how many connections the server has observed closing.
+  withLock lock:
+    result = closedSockets
 
 proc fixturePort*(): Port =
   ## Finds an available loopback port for the next Mummy server.
@@ -122,6 +129,9 @@ proc fixtureWebSocket*(
     websocket.send("windy-ready", mummy.TextMessage)
   of MessageEvent:
     websocket.send(message.data, message.kind)
+  of CloseEvent:
+    withLock lock:
+      inc closedSockets
   else:
     discard
 
