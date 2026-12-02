@@ -20,9 +20,6 @@ type
     origin*: CGPoint
     size*: CGSize
 
-  NSRange* {.pure, bycopy.} = object
-    location*, length*: uint
-
   NSRangePointer* = ptr NSRange
 
 type

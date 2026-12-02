@@ -59,9 +59,7 @@ jobs:
       run: nim r --path:tests -d:windyIosTesting tests/ios_inputs.nim
     - name: Test native iOS frame deadlines
       if: matrix.os == 'macos-latest'
-      run: |
-        clang -fobjc-arc -framework Foundation tests/ios_frames.m -o /tmp/windy-ios-frames
-        /tmp/windy-ios-frames
+      run: nim r --threads:on tests/ios_frames.nim
     - name: Test WebSocket protocols on iOS
       if: matrix.os == 'macos-latest'
       timeout-minutes: 7

@@ -2,64 +2,9 @@ import
   std/[math, unicode],
   pixie,
   ../../common,
-  events, uidefs
+  clipboard, editmenus, events, frames, protocols, textservices, uidefs
 
 export events
-
-{.compile: "protocols.m".}
-{.compile("services.m", "-fobjc-arc").}
-{.compile("frames.m", "-fobjc-arc").}
-
-proc windyIosNativeProtocol(name: cstring): pointer {.importc, cdecl.}
-  ## References UIKit protocol metadata emitted by the SDK's Objective-C headers.
-
-type
-  NativeTextEdit = proc(
-    kind: cint, text: cstring, textLength: csize_t, start, length: int
-  ) {.cdecl.}
-  NativeTextKeyCallback = proc(
-    usage, pressed: cint, modifiers: uint
-  ) {.cdecl.}
-
-proc windyIosClipboardImage(
-  bytes: ptr pointer, length: ptr csize_t
-): cint {.importc, cdecl.}
-  ## Copies clipboard PNG data into a caller-owned allocation.
-proc windyIosSetClipboardImage(
-  bytes: pointer, length: csize_t
-): cint {.importc, cdecl.}
-  ## Decodes PNG data and copies it into the native clipboard.
-proc windyIosHasClipboardImage(): cint {.importc, cdecl.}
-  ## Checks pasteboard image types without reading protected contents.
-proc windyIosFreeClipboardImage(bytes: pointer) {.importc, cdecl.}
-  ## Releases the clipboard PNG allocation.
-proc windyIosSetTextInputState(
-  host: pointer, identity, text: cstring, textLength: csize_t,
-  selectionStart, selectionEnd: int, x, y, width, height: float64,
-  multiline, password: cint, edit: NativeTextEdit, key: NativeTextKeyCallback
-) {.importc, cdecl.}
-  ## Publishes editor state to UIKit's text-input responder.
-proc windyIosSetTextKeyboardVisible(visible: cint): cint {.importc, cdecl.}
-  ## Transfers keyboard ownership when a native text editor is active.
-proc windyIosSetTextInputActive(active: cint) {.importc, cdecl.}
-  ## Invalidates stale responder ownership across UIKit scene activation.
-proc windyIosKeyboardInset(host: pointer): float64 {.importc, cdecl.}
-  ## Returns bottom-docked keyboard occlusion in UIKit points.
-proc windyIosObserveKeyboard(changed: proc() {.cdecl.}) {.importc, cdecl.}
-  ## Observes keyboard transitions even before text services are focused.
-proc windyIosRequestFrame(delayMs: cint) {.importc, cdecl, gcsafe.}
-  ## Requests a coalesced frame on UIKit's main loop from any thread.
-proc windyIosConfigureFrames(
-  callback: proc() {.cdecl.}, enabled: cint
-) {.importc, cdecl.}
-  ## Enables one-shot callbacks only for active on-demand windows.
-proc windyIosShowTextEditMenu(
-  host: pointer, x, y, width, height: float64, actions: cuint,
-  callback: proc(action: cint) {.cdecl.}
-): cint {.importc, cdecl.}
-  ## Presents a native editing menu without changing the active responder.
-proc windyIosDismissTextEditMenu() {.importc, cdecl.}
-  ## Invalidates and dismisses the current native editing menu.
 
 const
   ControlModifier = 1'u shl 18
@@ -841,7 +786,7 @@ proc newClass(name, parent: string): Class =
 
 proc addNativeProtocol(cls: Class, name: string) =
   ## Adds a checked native protocol to a runtime class.
-  let protocol = cast[Protocol](windyIosNativeProtocol(name.cstring))
+  let protocol = iosProtocol(name)
   requireHandle(protocol, "Missing Objective-C protocol: " & name)
   if not class_addProtocol(cls, protocol):
     raise newException(

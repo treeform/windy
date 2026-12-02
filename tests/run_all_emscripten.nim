@@ -82,11 +82,23 @@ proc openTabs(urls: seq[string]) =
   for url in urls:
     openDefaultBrowser(url)
 
+proc removeBrowserProfile(profile: string) =
+  ## Retries cleanup while Chromium subprocesses finish writing the profile.
+  let deadline = getMonoTime() + initDuration(seconds = 3)
+  while true:
+    try:
+      removeDir(profile)
+      return
+    except OSError:
+      if getMonoTime() >= deadline:
+        raise
+      sleep(50)
+
 proc runBrowserTest(url, executable: string) =
   ## Starts Chromium and waits for the page to report a successful test.
   let profile = createTempDir("windy-browser-", "")
   defer:
-    removeDir(profile)
+    removeBrowserProfile(profile)
 
   let browser = startProcess(
     executable,

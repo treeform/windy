@@ -159,6 +159,8 @@ type
   NSAutoreleasePool* = distinct int
   NSString* = distinct int
   NSError* = distinct int
+  NSRange* {.pure, bycopy.} = object
+    location*, length*: uint
 
 objc:
   proc UTF8String(self: NSString): cstring
