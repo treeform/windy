@@ -191,6 +191,45 @@ when defined(macosx):
 
   testKeyboardQueue()
 
+  proc testImeReset() =
+    ## Counts native IME messages without resetting the system input service.
+    var
+      recorderClass: Class
+      messages {.global.}: seq[string]
+    proc isKey(self: ID, cmd: SEL): bool {.cdecl.} =
+      ## Represents a focused game window.
+      true
+    proc receiver(self: ID, cmd: SEL): ID {.cdecl.} =
+      ## Routes view and input-context messages to the recorder.
+      self
+    proc record(self: ID, cmd: SEL) {.cdecl.} =
+      ## Captures each request to change the native input context.
+      messages.add($cmd)
+    addClass "WindyTestInputContext", "NSObject", recorderClass:
+      addMethod "isKeyWindow", isKey
+      addMethod "contentView", receiver
+      addMethod "inputContext", receiver
+      addMethod "discardMarkedText", record
+      addMethod "deactivate", record
+      addMethod "activate", record
+    let
+      recorder = recorderClass.alloc()
+      window = Window(inner: recorder.NSWindow)
+      reset = @["discardMarkedText", "deactivate", "activate"]
+    defer: recorder.ID.release()
+    window.runeInputEnabled = false
+    window.runeInputEnabled = true
+    window.runeInputEnabled = true
+    doAssert messages.len == 0
+    window.runeInputEnabled = false
+    window.runeInputEnabled = false
+    doAssert messages == reset
+    messages.setLen(0)
+    window.closeIme()
+    doAssert messages == reset
+
+  testImeReset()
+
   proc testNativeTextInput() =
     ## Checks native and legacy insertions remain single Unicode edits.
     const Text = "First 🙂 世界\nSecond\tline"

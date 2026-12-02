@@ -355,6 +355,9 @@ proc `closeRequested=`*(window: Window, closeRequested: bool) =
       window.onCloseRequest()
 
 proc `runeInputEnabled=`*(window: Window, runeInputEnabled: bool) =
+  ## Resets the IME once when the window stops accepting text input.
+  if window.state.runeInputEnabled == runeInputEnabled:
+    return
   window.state.runeInputEnabled = runeInputEnabled
   if not runeInputEnabled:
     window.closeIme()
