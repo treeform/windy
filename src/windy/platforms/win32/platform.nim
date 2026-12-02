@@ -1244,6 +1244,8 @@ when defined(useDirectX) or defined(useVulkan) or defined(useCpu):
 else: # OpenGL
 
   proc loadGraphicsContext() =
+    ## Loads WGL once, when the first graphics window is created.
+    if wglCreateContextAttribsARB == nil:
       loadOpenGL()
 
   proc makeContextCurrent*(window: Window) =
@@ -1412,7 +1414,6 @@ proc init() {.raises: [].} =
   windowPropKey = "Windy".wstr()
   loadLibraries()
   discard SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
-  loadGraphicsContext()
   try:
     helperWindow = createHelperWindow()
     registerWindowClass(windowClassName, wndProc)
@@ -1441,6 +1442,7 @@ proc newWindow*(
   stencilBits = 8
 ): Window =
   init()
+  loadGraphicsContext()
 
   result = Window()
   result.title = title

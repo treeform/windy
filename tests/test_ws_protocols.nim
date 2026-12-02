@@ -5,39 +5,21 @@ import
 when defined(emscripten):
   proc emscripten_run_script_string(script: cstring): cstring {.
     importc, header: "<emscripten.h>".}
+  proc emscripten_run_script(script: cstring) {.
+    importc, header: "<emscripten.h>".}
 else:
   import std/os
 
 const
   Protocols = ["windy.v1", "windy.v2"]
   Welcome = "windy-ready"
+  TestMessage = "windy\0ping"
   Timeout = 5.0
 
-proc check(socket: WebSocketHandle, path: string, shouldOpen: bool) =
-  ## Checks the opening handshake and delivery of the first text message.
-  var
-    opened = false
-    received = false
-    message: string
-    kind: WebSocketMessageKind
-    error: string
-
-  defer:
-    socket.close()
-
-  socket.onOpen = proc() =
-    opened = true
-
-  socket.onMessage = proc(data: string, messageKind: WebSocketMessageKind) =
-    message = data
-    kind = messageKind
-    received = true
-
-  socket.onError = proc(reason: string) =
-    error = reason
-
+proc pollUntil(done: proc(): bool, path: string) =
+  ## Polls the active backend until the socket reports the expected event.
   let deadline = epochTime() + Timeout
-  while not received and error.len == 0:
+  while not done():
     doAssert epochTime() < deadline, "Timed out waiting for " & path
     when defined(emscripten):
       pollEvents()
@@ -47,23 +29,54 @@ proc check(socket: WebSocketHandle, path: string, shouldOpen: bool) =
       pollHttp()
       sleep(1)
 
+proc check(socket: WebSocketHandle, path: string, shouldOpen: bool) =
+  ## Checks the handshake and exchanges a binary message on success.
+  var
+    opened, welcomed, echoed, closed: bool
+    error: string
+
+  defer:
+    socket.close()
+
+  socket.onOpen = proc() =
+    opened = true
+
+  socket.onMessage = proc(data: string, kind: WebSocketMessageKind) =
+    if welcomed:
+      doAssert kind == BinaryMessage and data == TestMessage, path
+      echoed = true
+      socket.close()
+    else:
+      doAssert kind == Utf8Message and data == Welcome, path
+      welcomed = true
+      socket.send(TestMessage, BinaryMessage)
+
+  socket.onError = proc(reason: string) =
+    error = reason
+
+  socket.onClose = proc() =
+    closed = true
+
+  pollUntil(proc(): bool = echoed or closed or error.len > 0, path)
   if shouldOpen:
     doAssert error.len == 0, path & ": " & error
     doAssert opened, path & " did not open"
-    doAssert received and message == Welcome and kind == Utf8Message,
-      path & " did not deliver the welcome message"
+    doAssert welcomed and echoed, path & " did not echo the test message"
+    when not defined(emscripten):
+      pollUntil(proc(): bool = closed or error.len > 0, path & " close")
+      doAssert closed and error.len == 0, path & ": " & error
   else:
     doAssert error.len > 0, path & " did not report a WebSocket error"
-    doAssert not opened and not received, path & " accepted an invalid handshake"
+    doAssert not opened and not welcomed, path & " accepted an invalid handshake"
 
-proc testProtocols(base: string) =
+proc testProtocols*(base: string) =
   ## Exercises negotiated, legacy, invalid-response and invalid-offer cases.
   check(
     openWebSocket(base & "/selected", protocols = Protocols),
     "/selected",
     true
   )
-  check(openWebSocket(base & "/legacy"), "/legacy", true)
+  check(openWebSocket(base & "/legacy", noDelay = true), "/legacy", true)
   check(openWebSocket(base & "/legacy", protocols = []), "/legacy", true)
   check(
     openWebSocket(base & "/missing", protocols = Protocols),
@@ -89,7 +102,5 @@ proc testProtocols(base: string) =
 
 when defined(emscripten):
   testProtocols($emscripten_run_script_string("'ws://' + location.host"))
-else:
-  testProtocols(paramStr(1))
-
-echo "WebSocket protocols ok"
+  echo "WebSocket protocols ok"
+  emscripten_run_script("fetch('/websocket-test-passed')")

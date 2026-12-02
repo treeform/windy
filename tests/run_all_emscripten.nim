@@ -1,8 +1,10 @@
 ## Compiles all Emscripten examples, opens tabs, and serves assets over HTTP.
 
 import
-  std/[browsers, os, osproc, strformat, strutils],
-  mummy, mummy/routers
+  std/[atomics, browsers, monotimes, os, osproc, strformat, strutils,
+    tempfiles, times],
+  mummy, mummy/routers,
+  ws_fixture
 
 when not declared(Thread):
   import std/threads
@@ -32,9 +34,10 @@ const Examples = [
 ]
 
 const
-  ServerHost = "127.0.0.1"
   ServerPortNumber = 8080
-  ServerPort = Port(ServerPortNumber)
+  ProtocolTest = "test_ws_protocols"
+
+var browserPassed: Atomic[bool]
 
 proc guessContentType(path: string): string =
   ## Returns a basic content type for static files.
@@ -79,24 +82,58 @@ proc openTabs(urls: seq[string]) =
   for url in urls:
     openDefaultBrowser(url)
 
-proc serveThread(server: Server) =
-  ## Runs the server loop in a worker thread.
-  {.gcsafe.}:
-    server.serve(ServerPort, ServerHost)
+proc runBrowserTest(url, executable: string) =
+  ## Starts Chromium and waits for the page to report a successful test.
+  let profile = createTempDir("windy-browser-", "")
+  defer:
+    removeDir(profile)
 
-proc serveEmscriptenDir(emscriptenDir: string, urls: seq[string]) =
-  ## Serves the Emscripten output directory until Ctrl-C.
+  let browser = startProcess(
+    executable,
+    args = ["--headless", "--disable-gpu", "--log-level=3", "--no-first-run",
+      "--disable-background-networking", "--user-data-dir=" & profile, url],
+    options = {poParentStreams}
+  )
+  defer:
+    if browser.running():
+      browser.terminate()
+      discard browser.waitForExit(3000)
+    browser.close()
+
+  let deadline = getMonoTime() + initDuration(seconds = 30)
+  while not browserPassed.load():
+    doAssert browser.running(), "Chromium exited before the WebSocket test passed"
+    doAssert getMonoTime() < deadline, "Emscripten WebSocket test timed out"
+    sleep(20)
+  verifyFixture()
+  echo "Emscripten WebSocket protocols ok"
+
+proc serveEmscriptenDir(
+  emscriptenDir: string,
+  port: Port,
+  urls: seq[string],
+  browser: string
+) =
+  ## Serves examples or runs the WebSocket test to completion in Chromium.
+  resetFixture()
+  browserPassed.store(false)
   var router: Router
 
   router.get("/", proc(request: Request) {.gcsafe.} =
     var body = "<!doctype html><html><body><h1>Windy Emscripten Examples</h1><ul>"
     for name in Examples:
       body.add("<li><a href=\"/" & name & ".html\">" & name & ".html</a></li>")
+    body.add("<li><a href=\"/" & ProtocolTest & ".html\">WebSocket test</a></li>")
     body.add("</ul></body></html>")
 
     var headers: HttpHeaders
     headers["Content-Type"] = "text/html; charset=utf-8"
     request.respond(200, headers, body)
+  )
+
+  router.get("/websocket-test-passed", proc(request: Request) {.gcsafe.} =
+    request.respond(204, emptyHttpHeaders())
+    browserPassed.store(true)
   )
 
   router.get("/**", proc(request: Request) {.gcsafe.} =
@@ -119,23 +156,54 @@ proc serveEmscriptenDir(emscriptenDir: string, urls: seq[string]) =
     let body = readFile(filePath)
     var headers: HttpHeaders
     headers["Content-Type"] = guessContentType(filePath)
+    headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    headers["Cross-Origin-Embedder-Policy"] = "require-corp"
     request.respond(200, headers, body)
   )
 
-  let server = newServer(router)
-  echo fmt"Serving {emscriptenDir} at http://{ServerHost}:{ServerPortNumber}/"
-  echo "Press Ctrl-C to stop."
+  let staticHandler = router.toHandler()
+  let server = newServer(
+    proc(request: Request) {.gcsafe.} =
+      if not fixtureRequest(request):
+        staticHandler(request),
+    fixtureWebSocket,
+    workerThreads = 2
+  )
+  echo fmt"Serving {emscriptenDir} at http://{FixtureHost}:{port.uint16}/"
 
   when compileOption("threads"):
-    var serverWorker: Thread[Server]
-    createThread(serverWorker, serveThread, server)
+    var serverWorker: Thread[FixtureServer]
+    createThread(serverWorker, serveFixture, (server, port))
     server.waitUntilReady()
-    openTabs(urls)
-    joinThread(serverWorker)
+    if browser.len > 0:
+      try:
+        runBrowserTest(urls[0], browser)
+      finally:
+        server.close()
+        joinThread(serverWorker)
+    else:
+      echo "Press Ctrl-C to stop."
+      openTabs(urls)
+      joinThread(serverWorker)
   else:
     echo "Warning: Build without threads, opening tabs before server starts."
     openTabs(urls)
-    server.serve(ServerPort, ServerHost)
+    server.serve(port, FixtureHost)
+
+proc findBrowser(): string =
+  ## Finds a Chromium executable for the noninteractive WebSocket test.
+  let configured = getEnv("WINDY_BROWSER")
+  if configured.len > 0:
+    return configured
+  for name in ["google-chrome", "chromium", "chromium-browser"]:
+    result = findExe(name)
+    if result.len > 0:
+      return
+  when defined(macosx):
+    let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    if fileExists(chrome):
+      return chrome
+  quit("Chromium was not found. Set WINDY_BROWSER to its executable path.")
 
 proc main() =
   ## Compiles all Emscripten examples, then serves and opens them in tabs.
@@ -145,6 +213,29 @@ proc main() =
     emscriptenDir = rootDir / "examples" / "emscripten"
   defer:
     setCurrentDir(startDir)
+  setCurrentDir(rootDir)
+
+  if paramCount() > 0 and
+    (paramCount() != 1 or paramStr(1) != "--websocket-test"):
+      quit("Usage: run_all_emscripten [--websocket-test]")
+  let testOnly = paramCount() == 1
+  var browser: string
+  if testOnly:
+    when compileOption("threads"):
+      browser = findBrowser()
+    else:
+      quit("Build with --threads:on to run the browser WebSocket test.")
+
+  let
+    port = if testOnly: fixturePort() else: Port(ServerPortNumber)
+    rootUrl = fmt"http://{FixtureHost}:{port.uint16}/"
+    testUrl = rootUrl & ProtocolTest & ".html"
+  let testExitCode = execCmd("nim c -d:emscripten tests/" & ProtocolTest & ".nim")
+  if testExitCode != 0:
+    quit(testExitCode)
+  if testOnly:
+    serveEmscriptenDir(emscriptenDir, port, @[testUrl], browser)
+    return
 
   echo "=== Windy Emscripten Runner ==="
   echo "Compiling all examples first with: nim c -d:emscripten"
@@ -154,8 +245,6 @@ proc main() =
     let nimFile = "examples" / (name & ".nim")
 
     echo fmt"[{i + 1}/{Examples.len}] Compiling: {name}"
-    setCurrentDir(rootDir)
-
     let exitCode = execCmd(fmt"nim c -d:emscripten {nimFile}")
     if exitCode != 0:
       echo fmt"  ERROR: {name} failed to compile with exit code {exitCode}"
@@ -166,12 +255,12 @@ proc main() =
 
   var urls: seq[string]
   for i, name in Examples:
-    let url = fmt"http://{ServerHost}:{ServerPortNumber}/{name}.html"
+    let url = rootUrl & name & ".html"
     echo fmt"[{i + 1}/{Examples.len}] Queueing tab: {url}"
     urls.add(url)
 
   echo ""
-  serveEmscriptenDir(emscriptenDir, urls)
+  serveEmscriptenDir(emscriptenDir, port, urls & @[testUrl], browser)
 
 when isMainModule:
   main()

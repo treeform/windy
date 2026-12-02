@@ -2,22 +2,23 @@
 """Run the WebSocket protocol checks in an Apple Silicon iOS simulator."""
 
 import argparse
+from http.client import HTTPConnection
 import json
 from pathlib import Path
 import plistlib
+import re
+import select
 import shlex
 import subprocess
 import sys
 import tempfile
-import threading
 
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tests"))
-from run_ws_protocols import FixtureServer, SUCCESS, TIMEOUT
-
 BUNDLE_ID = "local.treeform.windy.websockettests"
 EXECUTABLE = "WebSocketChecks"
+SUCCESS = "WebSocket protocols ok"
+TIMEOUT = 30
 
 
 def build_bundle(directory):
@@ -52,15 +53,20 @@ def build_bundle(directory):
 
 
 def available_simulator():
-    """Choose any booted iPhone or a compatible installed iPhone simulator."""
+    """Choose a booted iPhone or an iPhone in the newest installed runtime."""
     inventory = json.loads(subprocess.check_output(
         ["xcrun", "simctl", "list", "devices", "available", "--json"],
         text=True,
     ))
+    runtimes = []
+    for identifier, devices in inventory["devices"].items():
+        match = re.search(r"\.iOS-(\d+(?:-\d+){0,2})", identifier)
+        if match:
+            version = tuple(map(int, match[1].split("-")))
+            runtimes.append((version, match.end() == len(identifier), devices))
     devices = [
         device
-        for runtime, entries in inventory["devices"].items()
-        if ".iOS-" in runtime
+        for _, _, entries in sorted(runtimes, key=lambda item: item[:2], reverse=True)
         for device in entries
         if device["name"].startswith("iPhone")
     ]
@@ -70,50 +76,79 @@ def available_simulator():
                 devices[0]["udid"])
 
 
-def run_test(device, bundle):
-    """Launch the test and verify the four loopback handshake requests."""
-    subprocess.run(["xcrun", "simctl", "install", device, str(bundle)], check=True)
+def run_client(device, bundle, address):
+    """Run the packaged test client against the Mummy server."""
+    subprocess.run(
+        ["xcrun", "simctl", "install", device, str(bundle)],
+        check=True, timeout=TIMEOUT,
+    )
     try:
-        with FixtureServer(bundle.parent) as server:
-            host, port = server.server_address
-            thread = threading.Thread(target=server.serve_forever, daemon=True)
-            thread.start()
-            try:
-                launch = [
-                    "xcrun", "simctl", "launch", "--terminate-running-process",
-                    "--console", device, BUNDLE_ID, f"ws://{host}:{port}",
-                ]
-                try:
-                    result = subprocess.run(
-                        launch, timeout=TIMEOUT, capture_output=True, text=True,
-                    )
-                except subprocess.TimeoutExpired as error:
-                    for output in (error.stdout, error.stderr):
-                        if output:
-                            print(output.decode(errors="replace"), end="", file=sys.stderr)
-                    raise
-                print(result.stdout, end="")
-                print(result.stderr, end="", file=sys.stderr)
-                result.check_returncode()
-                if SUCCESS not in result.stdout.splitlines():
-                    raise RuntimeError("The iOS app did not report success.")
-                server.verify()
-            finally:
-                server.shutdown()
-                thread.join()
+        launch = [
+            "xcrun", "simctl", "launch", "--terminate-running-process",
+            "--console", device, BUNDLE_ID, address,
+        ]
+        try:
+            result = subprocess.run(
+                launch, timeout=TIMEOUT, capture_output=True, text=True,
+            )
+        except subprocess.TimeoutExpired as error:
+            for output in (error.stdout, error.stderr):
+                if output:
+                    print(output.decode(errors="replace"), end="", file=sys.stderr)
+            raise
+        print(result.stdout, end="")
+        print(result.stderr, end="", file=sys.stderr)
+        result.check_returncode()
+        if SUCCESS not in result.stdout.splitlines():
+            raise RuntimeError("The iOS app did not report success.")
     finally:
-        subprocess.run(["xcrun", "simctl", "uninstall", device, BUNDLE_ID])
+        subprocess.run(
+            ["xcrun", "simctl", "uninstall", device, BUNDLE_ID], timeout=TIMEOUT,
+        )
+
+
+def run_test(device, bundle, fixture):
+    """Run the Mummy fixture and verify its recorded handshake requests."""
+    with subprocess.Popen([str(fixture)], stdout=subprocess.PIPE, text=True) as server:
+        try:
+            if not select.select([server.stdout], [], [], TIMEOUT)[0]:
+                raise RuntimeError("The WebSocket test server did not start.")
+            address = server.stdout.readline().strip()
+            if not address.startswith("ws://127.0.0.1:"):
+                raise RuntimeError(f"Unexpected WebSocket test server address: {address!r}")
+            run_client(device, bundle, address)
+            connection = HTTPConnection(address.removeprefix("ws://"), timeout=TIMEOUT)
+            try:
+                connection.request("GET", "/verify")
+                with connection.getresponse() as response:
+                    if response.status != 200:
+                        error = response.read().decode(errors="replace")
+                        raise RuntimeError(f"WebSocket test server: {error}")
+            finally:
+                connection.close()
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    server.kill()
 
 
 def main():
     """Boot a simulator when needed and run the test app."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("fixture", type=Path, help="Compiled tests/ws_fixture server")
     parser.add_argument("--device", help="Simulator UDID or booted")
     args = parser.parse_args()
+    fixture = args.fixture.resolve(strict=True)
     device = args.device or available_simulator()
-    subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True)
+    print(f"Waiting for iOS simulator {device}", flush=True)
+    subprocess.run(
+        ["xcrun", "simctl", "bootstatus", device, "-b"], check=True, timeout=300,
+    )
     with tempfile.TemporaryDirectory(prefix="windy-ios-websocket-") as directory:
-        run_test(device, build_bundle(Path(directory)))
+        run_test(device, build_bundle(Path(directory)), fixture)
 
 
 if __name__ == "__main__":

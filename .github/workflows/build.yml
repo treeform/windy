@@ -22,10 +22,19 @@ jobs:
         nimby create
         nimby sync windy/nimby.lock
         nimby install boxy
+        nimby install mummy
 
     # Run tests.
     - run: nim c tests/test.nim
     - run: nim c tests/manual_inputs.nim
+    - name: Test WebSocket protocols
+      run: nim r --threads:on tests/test_ws.nim
+    - name: Test WebSocket protocols with standard Windows HTTP
+      if: matrix.os == 'windows-latest'
+      run: nim r --threads:on -d:windyUseStdHttp tests/test_ws.nim
+    - name: Test WebSocket protocols with Linux direct display
+      if: matrix.os == 'ubuntu-latest'
+      run: WINDY_TEST_BACKENDS=fbdev,drm nim r --threads:on tests/test_ws.nim
     - name: Test native event waiting
       if: matrix.os != 'ubuntu-latest'
       run: nim r -d:useCpu tests/test_waits.nim
@@ -53,6 +62,12 @@ jobs:
       run: |
         clang -fobjc-arc -framework Foundation tests/ios_frames.m -o /tmp/windy-ios-frames
         /tmp/windy-ios-frames
+    - name: Test WebSocket protocols on iOS
+      if: matrix.os == 'macos-latest'
+      timeout-minutes: 7
+      run: |
+        nim c --threads:on tests/ws_fixture.nim
+        python3 tools/test_ios_websocket_protocols.py tests/ws_fixture
     - name: Test shared Apple bindings
       if: matrix.os == 'macos-latest'
       run: nim r tests/test_objc.nim
@@ -139,6 +154,10 @@ jobs:
     # Install Emscripten only after native checks pass.
     - uses: mymindstorm/setup-emsdk@v14
       if: matrix.os == 'ubuntu-latest'
+
+    - name: Test WebSocket protocols in Chromium
+      if: matrix.os == 'ubuntu-latest'
+      run: nim r --threads:on tests/run_all_emscripten.nim --websocket-test
 
     # Build Emscripten examples on Ubuntu only.
     - run: nim c -d:emscripten tests/manual_inputs.nim
