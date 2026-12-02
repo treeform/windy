@@ -36,6 +36,11 @@ proc main() =
   defer:
     setCurrentDir(startDir)
 
+  setCurrentDir(rootDir)
+  let testExitCode = execCmd("nim r --threads:on tests/test_ws.nim")
+  if testExitCode != 0:
+    quit(testExitCode)
+
   echo "=== Windy Examples Runner ==="
   echo "Compiling all examples first."
   echo "Running all examples after successful compilation."

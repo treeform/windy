@@ -1,5 +1,5 @@
 import
-  std/[base64, tables, strutils, unicode, times],
+  std/[base64, json, tables, strutils, unicode, times],
   ../../common, ../../internal, vmath, pixie
 
 # include for EMSCRIPTEN_KEEPALIVE
@@ -1164,7 +1164,9 @@ proc copyData(data: pointer, len: int): string =
   if len > 0:
     copyMem(result[0].addr, data, len)
 
-proc windy_websocket_open_callback(handle: cint) {.cdecl, exportc.} =
+proc windy_websocket_open_callback(handle: cint) {.
+  exportc, cdecl, codegenDecl: "EMSCRIPTEN_KEEPALIVE $# $#$#"
+.} =
   ## Handles a browser WebSocket open event.
   let state = webSockets.getOrDefault(handle.WebSocketHandle, nil)
   if state == nil or state.closed:
@@ -1177,7 +1179,7 @@ proc windy_websocket_message_callback(
   data: pointer,
   len: cint,
   kind: cint
-) {.cdecl, exportc.} =
+) {.exportc, cdecl, codegenDecl: "EMSCRIPTEN_KEEPALIVE $# $#$#".} =
   ## Handles a browser WebSocket message event.
   let state = webSockets.getOrDefault(handle.WebSocketHandle, nil)
   if state == nil or state.closed or state.onMessage == nil:
@@ -1192,16 +1194,23 @@ proc windy_websocket_message_callback(
 
 proc windy_websocket_error_callback(
   handle: cint,
-  msg: cstring
-) {.cdecl, exportc.} =
+  msg: cstring,
+  constructorFailed: cint
+) {.exportc, cdecl, codegenDecl: "EMSCRIPTEN_KEEPALIVE $# $#$#".} =
   ## Handles a browser WebSocket error event.
-  let state = webSockets.getOrDefault(handle.WebSocketHandle, nil)
+  let
+    wsHandle = handle.WebSocketHandle
+    state = webSockets.getOrDefault(wsHandle, nil)
   if state == nil or state.closed:
     return
+  if constructorFailed != 0:
+    webSockets.del(wsHandle)
   if state.onError != nil:
     state.onError($msg)
 
-proc windy_websocket_close_callback(handle: cint) {.cdecl, exportc.} =
+proc windy_websocket_close_callback(handle: cint) {.
+  exportc, cdecl, codegenDecl: "EMSCRIPTEN_KEEPALIVE $# $#$#"
+.} =
   ## Handles a browser WebSocket close event.
   let wsHandle = handle.WebSocketHandle
   let state = webSockets.getOrDefault(wsHandle, nil)
@@ -1215,9 +1224,10 @@ proc windy_websocket_close_callback(handle: cint) {.cdecl, exportc.} =
 proc openWebSocket*(
   url: string,
   deadline = defaultHttpDeadline,
-  noDelay = false
+  noDelay = false,
+  protocols: openArray[string] = []
 ): WebSocketHandle {.raises: [].} =
-  ## Opens a browser WebSocket.
+  ## Opens a browser WebSocket, optionally offering the given subprotocols.
   init()
   if noDelay:
     # Browsers do not expose TCP_NODELAY for WebSocket connections.
@@ -1236,7 +1246,8 @@ proc openWebSocket*(
       epochTime() + deadline.float64
     else:
       -1
-  windy_websocket_open(result.int.cint, url.cstring)
+  let offeredProtocols = $(%protocols)
+  windy_websocket_open(result.int.cint, url.cstring, offeredProtocols.cstring)
 
 proc close*(handle: WebSocketHandle) {.raises: [].} =
   ## Closes a browser WebSocket.
