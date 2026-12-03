@@ -172,14 +172,18 @@ proc size*(window: Window): IVec2 =
       backing = contentView.convertRectToBacking(frame)
     result = ivec2(backing.size.width.int32, backing.size.height.int32)
 
+proc primaryScreenHeight(): float64 =
+  ## Cocoa's global coordinate space is anchored to the primary screen.
+  let screen = NSScreen.screens.firstObject.NSScreen
+  if screen.int != 0:
+    result = screen.frame.size.height
+
 proc pos*(window: Window): IVec2 =
   autoreleasepool:
-    let
-      windowFrame = window.inner.frame
-      screenFrame = window.inner.screen.frame
+    let windowFrame = window.inner.frame
     result = vec2(
       windowFrame.origin.x,
-      screenFrame.size.height - windowFrame.origin.y - windowFrame.size.height - 1
+      primaryScreenHeight() - windowFrame.origin.y - windowFrame.size.height - 1
     ).ivec2
 
 proc minimized*(window: Window): bool =
@@ -320,10 +324,9 @@ proc `pos=`*(window: Window, pos: IVec2) =
   autoreleasepool:
     let
       windowFrame = window.inner.frame
-      screenFrame = window.inner.screen.frame
       newOrigin = NSPoint(
         x: pos.x.float64,
-        y: screenFrame.size.height - windowFrame.size.height - pos.y.float64 - 1
+        y: primaryScreenHeight() - windowFrame.size.height - pos.y.float64 - 1
       )
     window.inner.setFrameOrigin(newOrigin)
 
