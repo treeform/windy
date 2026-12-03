@@ -252,17 +252,21 @@ proc startTasklet(handle: WebSocketHandle) =
     quit("Failed to start WebSocket tasklet")
 
 proc pollHttp*() =
-  usingHttpDispatcher:
-    # Closing outstanding I/O must use the dispatcher's socket registration.
-    let pending = move(pendingWebSocketCloses)
-    for socket in pending:
-      if socket.readyState != Closed:
-        try:
-          socket.hangup()
-        except:
-          discard
-    if hasPendingOperations():
-      poll(0)
+  # Swapping dispatchers asserts when the app's own one has queued callbacks,
+  # so leave it alone unless Windy has network work of its own.
+  if httpRequests.len > 0 or webSockets.len > 0 or
+      pendingWebSocketCloses.len > 0:
+    usingHttpDispatcher:
+      # Closing outstanding I/O must use the dispatcher's socket registration.
+      let pending = move(pendingWebSocketCloses)
+      for socket in pending:
+        if socket.readyState != Closed:
+          try:
+            socket.hangup()
+          except:
+            discard
+      if hasPendingOperations():
+        poll(0)
 
   let now = epochTime()
 
@@ -285,9 +289,10 @@ proc httpWaitTimeout*(timeoutMs: int): int =
   if pendingWebSocketCloses.len > 0:
     return 0
   result = clamp(timeoutMs, 0, int32.high.int)
-  usingHttpDispatcher:
-    if hasPendingOperations():
-      result = min(result, 10)
+  if httpRequests.len > 0 or webSockets.len > 0:
+    usingHttpDispatcher:
+      if hasPendingOperations():
+        result = min(result, 10)
 
 proc startHttpRequest*(
   url: string,
