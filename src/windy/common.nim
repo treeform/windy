@@ -125,6 +125,8 @@ type
     visibleStart*, visibleEnd*: int
     bounds*: Rect
       ## Bounds use framebuffer pixels measured from the window's top-left.
+    caret*: Rect
+      ## Caret bounds use framebuffer pixels from the window's top-left.
     multiline*, password*: bool
 
   TextInputEditKind* = enum
