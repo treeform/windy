@@ -2,18 +2,18 @@ nimTitle	http	windy/http.html	module windy/http		0
 nim	cancel	windy/http.html#cancel,HttpRequestHandle	proc cancel(handle: HttpRequestHandle)		72
 nim	close	windy/http.html#close,WebSocketHandle	proc close(handle: WebSocketHandle)		82
 nim	pollHttp	windy/http.html#pollHttp	proc pollHttp()		254
-nim	httpWaitTimeout	windy/http.html#httpWaitTimeout,int	proc httpWaitTimeout(timeoutMs: int): int		283
-nim	startHttpRequest	windy/http.html#startHttpRequest,string,string,string	proc startHttpRequest(url: string; verb = "GET"; headers = newSeq[HttpHeader]();\n                 body = ""; deadline = defaultHttpDeadline): HttpRequestHandle		292
-nim	deadline	windy/http.html#deadline,HttpRequestHandle	proc deadline(handle: HttpRequestHandle): float64		313
-nim	deadline=	windy/http.html#deadline=,HttpRequestHandle,float64	proc deadline=(handle: HttpRequestHandle; deadline: float64)		319
-nim	onError=	windy/http.html#onError=,HttpRequestHandle,HttpErrorCallback	proc onError=(handle: HttpRequestHandle; callback: HttpErrorCallback)		325
-nim	onResponse=	windy/http.html#onResponse=,HttpRequestHandle,HttpResponseCallback	proc onResponse=(handle: HttpRequestHandle; callback: HttpResponseCallback)		334
-nim	onUploadProgress=	windy/http.html#onUploadProgress=,HttpRequestHandle,HttpProgressCallback	proc onUploadProgress=(handle: HttpRequestHandle; callback: HttpProgressCallback)		343
-nim	onDownloadProgress=	windy/http.html#onDownloadProgress=,HttpRequestHandle,HttpProgressCallback	proc onDownloadProgress=(handle: HttpRequestHandle; callback: HttpProgressCallback)		352
-nim	openWebSocket	windy/http.html#openWebSocket,string,openArray[string]	proc openWebSocket(url: string; deadline = defaultHttpDeadline; noDelay = false;\n              protocols: openArray[string] = []): WebSocketHandle		361
-nim	onError=	windy/http.html#onError=,WebSocketHandle,HttpErrorCallback	proc onError=(handle: WebSocketHandle; callback: HttpErrorCallback)		378
-nim	onOpen=	windy/http.html#onOpen=,WebSocketHandle,	proc onOpen=(handle: WebSocketHandle; callback: common.Callback)		387
-nim	onMessage=	windy/http.html#onMessage=,WebSocketHandle,WebSocketMessageCallback	proc onMessage=(handle: WebSocketHandle; callback: WebSocketMessageCallback)		396
-nim	onClose=	windy/http.html#onClose=,WebSocketHandle,	proc onClose=(handle: WebSocketHandle; callback: common.Callback)		405
-nim	send	windy/http.html#send,WebSocketHandle,string	proc send(handle: WebSocketHandle; msg: string; kind = Utf8Message)		414
-nimgrp	onerror=	windy/http.html#onError=-procs-all	proc		325
+nim	httpWaitTimeout	windy/http.html#httpWaitTimeout,int	proc httpWaitTimeout(timeoutMs: int): int		287
+nim	startHttpRequest	windy/http.html#startHttpRequest,string,string,string	proc startHttpRequest(url: string; verb = "GET"; headers = newSeq[HttpHeader]();\n                 body = ""; deadline = defaultHttpDeadline): HttpRequestHandle		297
+nim	deadline	windy/http.html#deadline,HttpRequestHandle	proc deadline(handle: HttpRequestHandle): float64		318
+nim	deadline=	windy/http.html#deadline=,HttpRequestHandle,float64	proc deadline=(handle: HttpRequestHandle; deadline: float64)		324
+nim	onError=	windy/http.html#onError=,HttpRequestHandle,HttpErrorCallback	proc onError=(handle: HttpRequestHandle; callback: HttpErrorCallback)		330
+nim	onResponse=	windy/http.html#onResponse=,HttpRequestHandle,HttpResponseCallback	proc onResponse=(handle: HttpRequestHandle; callback: HttpResponseCallback)		339
+nim	onUploadProgress=	windy/http.html#onUploadProgress=,HttpRequestHandle,HttpProgressCallback	proc onUploadProgress=(handle: HttpRequestHandle; callback: HttpProgressCallback)		348
+nim	onDownloadProgress=	windy/http.html#onDownloadProgress=,HttpRequestHandle,HttpProgressCallback	proc onDownloadProgress=(handle: HttpRequestHandle; callback: HttpProgressCallback)		357
+nim	openWebSocket	windy/http.html#openWebSocket,string,openArray[string]	proc openWebSocket(url: string; deadline = defaultHttpDeadline; noDelay = false;\n              protocols: openArray[string] = []): WebSocketHandle		366
+nim	onError=	windy/http.html#onError=,WebSocketHandle,HttpErrorCallback	proc onError=(handle: WebSocketHandle; callback: HttpErrorCallback)		383
+nim	onOpen=	windy/http.html#onOpen=,WebSocketHandle,	proc onOpen=(handle: WebSocketHandle; callback: common.Callback)		392
+nim	onMessage=	windy/http.html#onMessage=,WebSocketHandle,WebSocketMessageCallback	proc onMessage=(handle: WebSocketHandle; callback: WebSocketMessageCallback)		401
+nim	onClose=	windy/http.html#onClose=,WebSocketHandle,	proc onClose=(handle: WebSocketHandle; callback: common.Callback)		410
+nim	send	windy/http.html#send,WebSocketHandle,string	proc send(handle: WebSocketHandle; msg: string; kind = Utf8Message)		419
+nimgrp	onerror=	windy/http.html#onError=-procs-all	proc		330
