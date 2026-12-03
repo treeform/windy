@@ -174,9 +174,11 @@ proc size*(window: Window): IVec2 =
 
 proc pos*(window: Window): IVec2 =
   autoreleasepool:
+    # Cocoa's global space is anchored to the primary screen, not the
+    # window's screen, so flipping by the latter jumps between monitors.
     let
       windowFrame = window.inner.frame
-      screenFrame = window.inner.screen.frame
+      screenFrame = NSScreen.screens.objectAtIndex(0).NSScreen.frame
     result = vec2(
       windowFrame.origin.x,
       screenFrame.size.height - windowFrame.origin.y - windowFrame.size.height - 1
@@ -320,7 +322,7 @@ proc `pos=`*(window: Window, pos: IVec2) =
   autoreleasepool:
     let
       windowFrame = window.inner.frame
-      screenFrame = window.inner.screen.frame
+      screenFrame = NSScreen.screens.objectAtIndex(0).NSScreen.frame
       newOrigin = NSPoint(
         x: pos.x.float64,
         y: screenFrame.size.height - windowFrame.size.height - pos.y.float64 - 1
