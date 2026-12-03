@@ -1132,9 +1132,24 @@ proc firstRectForCharacterRange(
   range: NSRange,
   actualRange: NSRangePointer
 ): NSRect {.cdecl.} =
+  ## Places the accent menu and IME candidates on the published caret.
   let window = windows.forNSWindow(self.NSView.window)
   if window == nil:
     return
+
+  let
+    caret = window.textInput.caret
+    scale = window.contentScale.float64
+  if caret.h > 0 and scale > 0:
+    let
+      view = self.NSView
+      frame = NSMakeRect(
+        caret.x.float64 / scale,
+        view.bounds.size.height - (caret.y + caret.h).float64 / scale,
+        max(caret.w.float64, 1.0) / scale,
+        caret.h.float64 / scale
+      )
+    return NSAccessibilityFrameInView(view, frame)
 
   let contentRect = window.inner.contentRectForFrameRect(window.inner.frame)
   NSMakeRect(
