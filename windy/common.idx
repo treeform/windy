@@ -76,147 +76,147 @@ nim	ButtonCallback	windy/common.html#ButtonCallback	type ButtonCallback		112
 nim	RuneCallback	windy/common.html#RuneCallback	type RuneCallback		113
 nim	TextInputCallback	windy/common.html#TextInputCallback	type TextInputCallback		114
 nim	TextInputState	windy/common.html#TextInputState	object TextInputState		118
-nim	ReplaceText	windy/common.html#ReplaceText	TextInputEditKind.ReplaceText		130
-nim	SelectText	windy/common.html#SelectText	TextInputEditKind.SelectText		130
-nim	TextInputEditKind	windy/common.html#TextInputEditKind	enum TextInputEditKind		130
-nim	CopyTextAction	windy/common.html#CopyTextAction	TextEditAction.CopyTextAction		133
-nim	CutTextAction	windy/common.html#CutTextAction	TextEditAction.CutTextAction		133
-nim	PasteTextAction	windy/common.html#PasteTextAction	TextEditAction.PasteTextAction		133
-nim	SelectAllTextAction	windy/common.html#SelectAllTextAction	TextEditAction.SelectAllTextAction		133
-nim	TextEditAction	windy/common.html#TextEditAction	enum TextEditAction		133
-nim	TextEditActionCallback	windy/common.html#TextEditActionCallback	type TextEditActionCallback		136
-nim	TextInputEdit	windy/common.html#TextInputEdit	object TextInputEdit		139
-nim	TextInputEditCallback	windy/common.html#TextInputEditCallback	type TextInputEditCallback		145
-nim	HttpErrorCallback	windy/common.html#HttpErrorCallback	type HttpErrorCallback		150
-nim	HttpResponseCallback	windy/common.html#HttpResponseCallback	type HttpResponseCallback		151
-nim	HttpProgressCallback	windy/common.html#HttpProgressCallback	type HttpProgressCallback		152
-nim	WebSocketMessageCallback	windy/common.html#WebSocketMessageCallback	type WebSocketMessageCallback		153
-nim	FileDropCallback	windy/common.html#FileDropCallback	type FileDropCallback		154
-nim	FileDropPathsCallback	windy/common.html#FileDropPathsCallback	type FileDropPathsCallback		155
-nim	ButtonUnknown	windy/common.html#ButtonUnknown	Button.ButtonUnknown		159
-nim	MouseLeft	windy/common.html#MouseLeft	Button.MouseLeft		159
-nim	MouseRight	windy/common.html#MouseRight	Button.MouseRight		159
-nim	MouseMiddle	windy/common.html#MouseMiddle	Button.MouseMiddle		159
-nim	MouseButton4	windy/common.html#MouseButton4	Button.MouseButton4		159
-nim	MouseButton5	windy/common.html#MouseButton5	Button.MouseButton5		159
-nim	DoubleClick	windy/common.html#DoubleClick	Button.DoubleClick		159
-nim	TripleClick	windy/common.html#TripleClick	Button.TripleClick		159
-nim	QuadrupleClick	windy/common.html#QuadrupleClick	Button.QuadrupleClick		159
-nim	Key0	windy/common.html#Key0	Button.Key0		159
-nim	Key1	windy/common.html#Key1	Button.Key1		159
-nim	Key2	windy/common.html#Key2	Button.Key2		159
-nim	Key3	windy/common.html#Key3	Button.Key3		159
-nim	Key4	windy/common.html#Key4	Button.Key4		159
-nim	Key5	windy/common.html#Key5	Button.Key5		159
-nim	Key6	windy/common.html#Key6	Button.Key6		159
-nim	Key7	windy/common.html#Key7	Button.Key7		159
-nim	Key8	windy/common.html#Key8	Button.Key8		159
-nim	Key9	windy/common.html#Key9	Button.Key9		159
-nim	KeyA	windy/common.html#KeyA	Button.KeyA		159
-nim	KeyB	windy/common.html#KeyB	Button.KeyB		159
-nim	KeyC	windy/common.html#KeyC	Button.KeyC		159
-nim	KeyD	windy/common.html#KeyD	Button.KeyD		159
-nim	KeyE	windy/common.html#KeyE	Button.KeyE		159
-nim	KeyF	windy/common.html#KeyF	Button.KeyF		159
-nim	KeyG	windy/common.html#KeyG	Button.KeyG		159
-nim	KeyH	windy/common.html#KeyH	Button.KeyH		159
-nim	KeyI	windy/common.html#KeyI	Button.KeyI		159
-nim	KeyJ	windy/common.html#KeyJ	Button.KeyJ		159
-nim	KeyK	windy/common.html#KeyK	Button.KeyK		159
-nim	KeyL	windy/common.html#KeyL	Button.KeyL		159
-nim	KeyM	windy/common.html#KeyM	Button.KeyM		159
-nim	KeyN	windy/common.html#KeyN	Button.KeyN		159
-nim	KeyO	windy/common.html#KeyO	Button.KeyO		159
-nim	KeyP	windy/common.html#KeyP	Button.KeyP		159
-nim	KeyQ	windy/common.html#KeyQ	Button.KeyQ		159
-nim	KeyR	windy/common.html#KeyR	Button.KeyR		159
-nim	KeyS	windy/common.html#KeyS	Button.KeyS		159
-nim	KeyT	windy/common.html#KeyT	Button.KeyT		159
-nim	KeyU	windy/common.html#KeyU	Button.KeyU		159
-nim	KeyV	windy/common.html#KeyV	Button.KeyV		159
-nim	KeyW	windy/common.html#KeyW	Button.KeyW		159
-nim	KeyX	windy/common.html#KeyX	Button.KeyX		159
-nim	KeyY	windy/common.html#KeyY	Button.KeyY		159
-nim	KeyZ	windy/common.html#KeyZ	Button.KeyZ		159
-nim	KeyBacktick	windy/common.html#KeyBacktick	Button.KeyBacktick		159
-nim	KeyMinus	windy/common.html#KeyMinus	Button.KeyMinus		159
-nim	KeyEqual	windy/common.html#KeyEqual	Button.KeyEqual		159
-nim	KeyBackspace	windy/common.html#KeyBackspace	Button.KeyBackspace		159
-nim	KeyTab	windy/common.html#KeyTab	Button.KeyTab		159
-nim	KeyLeftBracket	windy/common.html#KeyLeftBracket	Button.KeyLeftBracket		159
-nim	KeyRightBracket	windy/common.html#KeyRightBracket	Button.KeyRightBracket		159
-nim	KeyBackslash	windy/common.html#KeyBackslash	Button.KeyBackslash		159
-nim	KeyCapsLock	windy/common.html#KeyCapsLock	Button.KeyCapsLock		159
-nim	KeySemicolon	windy/common.html#KeySemicolon	Button.KeySemicolon		159
-nim	KeyApostrophe	windy/common.html#KeyApostrophe	Button.KeyApostrophe		159
-nim	KeyEnter	windy/common.html#KeyEnter	Button.KeyEnter		159
-nim	KeyLeftShift	windy/common.html#KeyLeftShift	Button.KeyLeftShift		159
-nim	KeyComma	windy/common.html#KeyComma	Button.KeyComma		159
-nim	KeyPeriod	windy/common.html#KeyPeriod	Button.KeyPeriod		159
-nim	KeySlash	windy/common.html#KeySlash	Button.KeySlash		159
-nim	KeyRightShift	windy/common.html#KeyRightShift	Button.KeyRightShift		159
-nim	KeyLeftControl	windy/common.html#KeyLeftControl	Button.KeyLeftControl		159
-nim	KeyLeftSuper	windy/common.html#KeyLeftSuper	Button.KeyLeftSuper		159
-nim	KeyLeftAlt	windy/common.html#KeyLeftAlt	Button.KeyLeftAlt		159
-nim	KeySpace	windy/common.html#KeySpace	Button.KeySpace		159
-nim	KeyRightAlt	windy/common.html#KeyRightAlt	Button.KeyRightAlt		159
-nim	KeyRightSuper	windy/common.html#KeyRightSuper	Button.KeyRightSuper		159
-nim	KeyMenu	windy/common.html#KeyMenu	Button.KeyMenu		159
-nim	KeyRightControl	windy/common.html#KeyRightControl	Button.KeyRightControl		159
-nim	KeyDelete	windy/common.html#KeyDelete	Button.KeyDelete		159
-nim	KeyHome	windy/common.html#KeyHome	Button.KeyHome		159
-nim	KeyEnd	windy/common.html#KeyEnd	Button.KeyEnd		159
-nim	KeyInsert	windy/common.html#KeyInsert	Button.KeyInsert		159
-nim	KeyPageUp	windy/common.html#KeyPageUp	Button.KeyPageUp		159
-nim	KeyPageDown	windy/common.html#KeyPageDown	Button.KeyPageDown		159
-nim	KeyEscape	windy/common.html#KeyEscape	Button.KeyEscape		159
-nim	KeyUp	windy/common.html#KeyUp	Button.KeyUp		159
-nim	KeyDown	windy/common.html#KeyDown	Button.KeyDown		159
-nim	KeyLeft	windy/common.html#KeyLeft	Button.KeyLeft		159
-nim	KeyRight	windy/common.html#KeyRight	Button.KeyRight		159
-nim	KeyPrintScreen	windy/common.html#KeyPrintScreen	Button.KeyPrintScreen		159
-nim	KeyScrollLock	windy/common.html#KeyScrollLock	Button.KeyScrollLock		159
-nim	KeyPause	windy/common.html#KeyPause	Button.KeyPause		159
-nim	KeyF1	windy/common.html#KeyF1	Button.KeyF1		159
-nim	KeyF2	windy/common.html#KeyF2	Button.KeyF2		159
-nim	KeyF3	windy/common.html#KeyF3	Button.KeyF3		159
-nim	KeyF4	windy/common.html#KeyF4	Button.KeyF4		159
-nim	KeyF5	windy/common.html#KeyF5	Button.KeyF5		159
-nim	KeyF6	windy/common.html#KeyF6	Button.KeyF6		159
-nim	KeyF7	windy/common.html#KeyF7	Button.KeyF7		159
-nim	KeyF8	windy/common.html#KeyF8	Button.KeyF8		159
-nim	KeyF9	windy/common.html#KeyF9	Button.KeyF9		159
-nim	KeyF10	windy/common.html#KeyF10	Button.KeyF10		159
-nim	KeyF11	windy/common.html#KeyF11	Button.KeyF11		159
-nim	KeyF12	windy/common.html#KeyF12	Button.KeyF12		159
-nim	KeyNumLock	windy/common.html#KeyNumLock	Button.KeyNumLock		159
-nim	Numpad0	windy/common.html#Numpad0	Button.Numpad0		159
-nim	Numpad1	windy/common.html#Numpad1	Button.Numpad1		159
-nim	Numpad2	windy/common.html#Numpad2	Button.Numpad2		159
-nim	Numpad3	windy/common.html#Numpad3	Button.Numpad3		159
-nim	Numpad4	windy/common.html#Numpad4	Button.Numpad4		159
-nim	Numpad5	windy/common.html#Numpad5	Button.Numpad5		159
-nim	Numpad6	windy/common.html#Numpad6	Button.Numpad6		159
-nim	Numpad7	windy/common.html#Numpad7	Button.Numpad7		159
-nim	Numpad8	windy/common.html#Numpad8	Button.Numpad8		159
-nim	Numpad9	windy/common.html#Numpad9	Button.Numpad9		159
-nim	NumpadDecimal	windy/common.html#NumpadDecimal	Button.NumpadDecimal		159
-nim	NumpadEnter	windy/common.html#NumpadEnter	Button.NumpadEnter		159
-nim	NumpadAdd	windy/common.html#NumpadAdd	Button.NumpadAdd		159
-nim	NumpadSubtract	windy/common.html#NumpadSubtract	Button.NumpadSubtract		159
-nim	NumpadMultiply	windy/common.html#NumpadMultiply	Button.NumpadMultiply		159
-nim	NumpadDivide	windy/common.html#NumpadDivide	Button.NumpadDivide		159
-nim	NumpadEqual	windy/common.html#NumpadEqual	Button.NumpadEqual		159
-nim	Button	windy/common.html#Button	enum Button		159
-nim	ButtonView	windy/common.html#ButtonView	type ButtonView		275
-nim	defaultHttpDeadline	windy/common.html#defaultHttpDeadline	const defaultHttpDeadline		278
-nim	`==`	windy/common.html#==,HttpRequestHandle,HttpRequestHandle	proc `==`(a, b: HttpRequestHandle): bool		280
-nim	`==`	windy/common.html#==,WebSocketHandle,WebSocketHandle	proc `==`(a, b: WebSocketHandle): bool		283
-nim	`[]`	windy/common.html#[],ButtonView,Button	proc `[]`(buttonView: ButtonView; button: Button): bool		286
-nim	len	windy/common.html#len,ButtonView	proc len(buttonView: ButtonView): int		289
-nim	`[]`	windy/common.html#[],seq[HttpHeader],string	proc `[]`(headers: seq[HttpHeader]; key: string): string		292
-nim	`[]=`	windy/common.html#[]=,seq[HttpHeader],string,string	proc `[]=`(headers: var seq[HttpHeader]; key, value: string)		299
-nim	size	windy/common.html#size,Screen	proc size(screen: Screen): IVec2		308
-nim	warn	windy/common.html#warn,string	proc warn(message: string)		315
-nimgrp	==	windy/common.html#==-procs-all	proc		280
-nimgrp	[]	windy/common.html#[]-procs-all	proc		286
+nim	ReplaceText	windy/common.html#ReplaceText	TextInputEditKind.ReplaceText		132
+nim	SelectText	windy/common.html#SelectText	TextInputEditKind.SelectText		132
+nim	TextInputEditKind	windy/common.html#TextInputEditKind	enum TextInputEditKind		132
+nim	CopyTextAction	windy/common.html#CopyTextAction	TextEditAction.CopyTextAction		135
+nim	CutTextAction	windy/common.html#CutTextAction	TextEditAction.CutTextAction		135
+nim	PasteTextAction	windy/common.html#PasteTextAction	TextEditAction.PasteTextAction		135
+nim	SelectAllTextAction	windy/common.html#SelectAllTextAction	TextEditAction.SelectAllTextAction		135
+nim	TextEditAction	windy/common.html#TextEditAction	enum TextEditAction		135
+nim	TextEditActionCallback	windy/common.html#TextEditActionCallback	type TextEditActionCallback		138
+nim	TextInputEdit	windy/common.html#TextInputEdit	object TextInputEdit		141
+nim	TextInputEditCallback	windy/common.html#TextInputEditCallback	type TextInputEditCallback		147
+nim	HttpErrorCallback	windy/common.html#HttpErrorCallback	type HttpErrorCallback		152
+nim	HttpResponseCallback	windy/common.html#HttpResponseCallback	type HttpResponseCallback		153
+nim	HttpProgressCallback	windy/common.html#HttpProgressCallback	type HttpProgressCallback		154
+nim	WebSocketMessageCallback	windy/common.html#WebSocketMessageCallback	type WebSocketMessageCallback		155
+nim	FileDropCallback	windy/common.html#FileDropCallback	type FileDropCallback		156
+nim	FileDropPathsCallback	windy/common.html#FileDropPathsCallback	type FileDropPathsCallback		157
+nim	ButtonUnknown	windy/common.html#ButtonUnknown	Button.ButtonUnknown		161
+nim	MouseLeft	windy/common.html#MouseLeft	Button.MouseLeft		161
+nim	MouseRight	windy/common.html#MouseRight	Button.MouseRight		161
+nim	MouseMiddle	windy/common.html#MouseMiddle	Button.MouseMiddle		161
+nim	MouseButton4	windy/common.html#MouseButton4	Button.MouseButton4		161
+nim	MouseButton5	windy/common.html#MouseButton5	Button.MouseButton5		161
+nim	DoubleClick	windy/common.html#DoubleClick	Button.DoubleClick		161
+nim	TripleClick	windy/common.html#TripleClick	Button.TripleClick		161
+nim	QuadrupleClick	windy/common.html#QuadrupleClick	Button.QuadrupleClick		161
+nim	Key0	windy/common.html#Key0	Button.Key0		161
+nim	Key1	windy/common.html#Key1	Button.Key1		161
+nim	Key2	windy/common.html#Key2	Button.Key2		161
+nim	Key3	windy/common.html#Key3	Button.Key3		161
+nim	Key4	windy/common.html#Key4	Button.Key4		161
+nim	Key5	windy/common.html#Key5	Button.Key5		161
+nim	Key6	windy/common.html#Key6	Button.Key6		161
+nim	Key7	windy/common.html#Key7	Button.Key7		161
+nim	Key8	windy/common.html#Key8	Button.Key8		161
+nim	Key9	windy/common.html#Key9	Button.Key9		161
+nim	KeyA	windy/common.html#KeyA	Button.KeyA		161
+nim	KeyB	windy/common.html#KeyB	Button.KeyB		161
+nim	KeyC	windy/common.html#KeyC	Button.KeyC		161
+nim	KeyD	windy/common.html#KeyD	Button.KeyD		161
+nim	KeyE	windy/common.html#KeyE	Button.KeyE		161
+nim	KeyF	windy/common.html#KeyF	Button.KeyF		161
+nim	KeyG	windy/common.html#KeyG	Button.KeyG		161
+nim	KeyH	windy/common.html#KeyH	Button.KeyH		161
+nim	KeyI	windy/common.html#KeyI	Button.KeyI		161
+nim	KeyJ	windy/common.html#KeyJ	Button.KeyJ		161
+nim	KeyK	windy/common.html#KeyK	Button.KeyK		161
+nim	KeyL	windy/common.html#KeyL	Button.KeyL		161
+nim	KeyM	windy/common.html#KeyM	Button.KeyM		161
+nim	KeyN	windy/common.html#KeyN	Button.KeyN		161
+nim	KeyO	windy/common.html#KeyO	Button.KeyO		161
+nim	KeyP	windy/common.html#KeyP	Button.KeyP		161
+nim	KeyQ	windy/common.html#KeyQ	Button.KeyQ		161
+nim	KeyR	windy/common.html#KeyR	Button.KeyR		161
+nim	KeyS	windy/common.html#KeyS	Button.KeyS		161
+nim	KeyT	windy/common.html#KeyT	Button.KeyT		161
+nim	KeyU	windy/common.html#KeyU	Button.KeyU		161
+nim	KeyV	windy/common.html#KeyV	Button.KeyV		161
+nim	KeyW	windy/common.html#KeyW	Button.KeyW		161
+nim	KeyX	windy/common.html#KeyX	Button.KeyX		161
+nim	KeyY	windy/common.html#KeyY	Button.KeyY		161
+nim	KeyZ	windy/common.html#KeyZ	Button.KeyZ		161
+nim	KeyBacktick	windy/common.html#KeyBacktick	Button.KeyBacktick		161
+nim	KeyMinus	windy/common.html#KeyMinus	Button.KeyMinus		161
+nim	KeyEqual	windy/common.html#KeyEqual	Button.KeyEqual		161
+nim	KeyBackspace	windy/common.html#KeyBackspace	Button.KeyBackspace		161
+nim	KeyTab	windy/common.html#KeyTab	Button.KeyTab		161
+nim	KeyLeftBracket	windy/common.html#KeyLeftBracket	Button.KeyLeftBracket		161
+nim	KeyRightBracket	windy/common.html#KeyRightBracket	Button.KeyRightBracket		161
+nim	KeyBackslash	windy/common.html#KeyBackslash	Button.KeyBackslash		161
+nim	KeyCapsLock	windy/common.html#KeyCapsLock	Button.KeyCapsLock		161
+nim	KeySemicolon	windy/common.html#KeySemicolon	Button.KeySemicolon		161
+nim	KeyApostrophe	windy/common.html#KeyApostrophe	Button.KeyApostrophe		161
+nim	KeyEnter	windy/common.html#KeyEnter	Button.KeyEnter		161
+nim	KeyLeftShift	windy/common.html#KeyLeftShift	Button.KeyLeftShift		161
+nim	KeyComma	windy/common.html#KeyComma	Button.KeyComma		161
+nim	KeyPeriod	windy/common.html#KeyPeriod	Button.KeyPeriod		161
+nim	KeySlash	windy/common.html#KeySlash	Button.KeySlash		161
+nim	KeyRightShift	windy/common.html#KeyRightShift	Button.KeyRightShift		161
+nim	KeyLeftControl	windy/common.html#KeyLeftControl	Button.KeyLeftControl		161
+nim	KeyLeftSuper	windy/common.html#KeyLeftSuper	Button.KeyLeftSuper		161
+nim	KeyLeftAlt	windy/common.html#KeyLeftAlt	Button.KeyLeftAlt		161
+nim	KeySpace	windy/common.html#KeySpace	Button.KeySpace		161
+nim	KeyRightAlt	windy/common.html#KeyRightAlt	Button.KeyRightAlt		161
+nim	KeyRightSuper	windy/common.html#KeyRightSuper	Button.KeyRightSuper		161
+nim	KeyMenu	windy/common.html#KeyMenu	Button.KeyMenu		161
+nim	KeyRightControl	windy/common.html#KeyRightControl	Button.KeyRightControl		161
+nim	KeyDelete	windy/common.html#KeyDelete	Button.KeyDelete		161
+nim	KeyHome	windy/common.html#KeyHome	Button.KeyHome		161
+nim	KeyEnd	windy/common.html#KeyEnd	Button.KeyEnd		161
+nim	KeyInsert	windy/common.html#KeyInsert	Button.KeyInsert		161
+nim	KeyPageUp	windy/common.html#KeyPageUp	Button.KeyPageUp		161
+nim	KeyPageDown	windy/common.html#KeyPageDown	Button.KeyPageDown		161
+nim	KeyEscape	windy/common.html#KeyEscape	Button.KeyEscape		161
+nim	KeyUp	windy/common.html#KeyUp	Button.KeyUp		161
+nim	KeyDown	windy/common.html#KeyDown	Button.KeyDown		161
+nim	KeyLeft	windy/common.html#KeyLeft	Button.KeyLeft		161
+nim	KeyRight	windy/common.html#KeyRight	Button.KeyRight		161
+nim	KeyPrintScreen	windy/common.html#KeyPrintScreen	Button.KeyPrintScreen		161
+nim	KeyScrollLock	windy/common.html#KeyScrollLock	Button.KeyScrollLock		161
+nim	KeyPause	windy/common.html#KeyPause	Button.KeyPause		161
+nim	KeyF1	windy/common.html#KeyF1	Button.KeyF1		161
+nim	KeyF2	windy/common.html#KeyF2	Button.KeyF2		161
+nim	KeyF3	windy/common.html#KeyF3	Button.KeyF3		161
+nim	KeyF4	windy/common.html#KeyF4	Button.KeyF4		161
+nim	KeyF5	windy/common.html#KeyF5	Button.KeyF5		161
+nim	KeyF6	windy/common.html#KeyF6	Button.KeyF6		161
+nim	KeyF7	windy/common.html#KeyF7	Button.KeyF7		161
+nim	KeyF8	windy/common.html#KeyF8	Button.KeyF8		161
+nim	KeyF9	windy/common.html#KeyF9	Button.KeyF9		161
+nim	KeyF10	windy/common.html#KeyF10	Button.KeyF10		161
+nim	KeyF11	windy/common.html#KeyF11	Button.KeyF11		161
+nim	KeyF12	windy/common.html#KeyF12	Button.KeyF12		161
+nim	KeyNumLock	windy/common.html#KeyNumLock	Button.KeyNumLock		161
+nim	Numpad0	windy/common.html#Numpad0	Button.Numpad0		161
+nim	Numpad1	windy/common.html#Numpad1	Button.Numpad1		161
+nim	Numpad2	windy/common.html#Numpad2	Button.Numpad2		161
+nim	Numpad3	windy/common.html#Numpad3	Button.Numpad3		161
+nim	Numpad4	windy/common.html#Numpad4	Button.Numpad4		161
+nim	Numpad5	windy/common.html#Numpad5	Button.Numpad5		161
+nim	Numpad6	windy/common.html#Numpad6	Button.Numpad6		161
+nim	Numpad7	windy/common.html#Numpad7	Button.Numpad7		161
+nim	Numpad8	windy/common.html#Numpad8	Button.Numpad8		161
+nim	Numpad9	windy/common.html#Numpad9	Button.Numpad9		161
+nim	NumpadDecimal	windy/common.html#NumpadDecimal	Button.NumpadDecimal		161
+nim	NumpadEnter	windy/common.html#NumpadEnter	Button.NumpadEnter		161
+nim	NumpadAdd	windy/common.html#NumpadAdd	Button.NumpadAdd		161
+nim	NumpadSubtract	windy/common.html#NumpadSubtract	Button.NumpadSubtract		161
+nim	NumpadMultiply	windy/common.html#NumpadMultiply	Button.NumpadMultiply		161
+nim	NumpadDivide	windy/common.html#NumpadDivide	Button.NumpadDivide		161
+nim	NumpadEqual	windy/common.html#NumpadEqual	Button.NumpadEqual		161
+nim	Button	windy/common.html#Button	enum Button		161
+nim	ButtonView	windy/common.html#ButtonView	type ButtonView		277
+nim	defaultHttpDeadline	windy/common.html#defaultHttpDeadline	const defaultHttpDeadline		280
+nim	`==`	windy/common.html#==,HttpRequestHandle,HttpRequestHandle	proc `==`(a, b: HttpRequestHandle): bool		282
+nim	`==`	windy/common.html#==,WebSocketHandle,WebSocketHandle	proc `==`(a, b: WebSocketHandle): bool		285
+nim	`[]`	windy/common.html#[],ButtonView,Button	proc `[]`(buttonView: ButtonView; button: Button): bool		288
+nim	len	windy/common.html#len,ButtonView	proc len(buttonView: ButtonView): int		291
+nim	`[]`	windy/common.html#[],seq[HttpHeader],string	proc `[]`(headers: seq[HttpHeader]; key: string): string		294
+nim	`[]=`	windy/common.html#[]=,seq[HttpHeader],string,string	proc `[]=`(headers: var seq[HttpHeader]; key, value: string)		301
+nim	size	windy/common.html#size,Screen	proc size(screen: Screen): IVec2		310
+nim	warn	windy/common.html#warn,string	proc warn(message: string)		317
+nimgrp	==	windy/common.html#==-procs-all	proc		282
+nimgrp	[]	windy/common.html#[]-procs-all	proc		288
