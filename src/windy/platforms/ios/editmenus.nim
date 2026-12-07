@@ -2,6 +2,7 @@ import ../apple/[blocks, foundation], protocols, uidefs
 
 const
   ActionMask = 15.cuint
+  PasteAction = 2
   ActionTitles = ["Copy", "Cut", "Paste", "Select All"]
 
 type
@@ -9,6 +10,7 @@ type
   UIEditMenuConfiguration = distinct int
   UIMenu = distinct int
   UIAction = distinct int
+  UICommand = distinct int
 
   MenuAction = proc(action: cint) {.cdecl.}
 
@@ -17,6 +19,7 @@ type
     host: ID
     bounds: CGRect
     actions: cuint
+    hasPasteResponder: bool
     generation: uint
     callback: MenuAction
 
@@ -25,6 +28,7 @@ type
 var
   editMenu: EditMenu
   editMenuDelegate: ID
+  pasteGenerationKey: byte
 
 objc:
   proc initWithDelegate(
@@ -55,6 +59,17 @@ objc:
     ## Retrieves the original presentation generation.
   proc menuWithChildren(class: typedesc[UIMenu], x: NSArray): UIMenu
     ## Returns a menu containing the supplied items.
+  proc children(self: UIMenu): NSArray
+    ## Borrows the elements of a UIKit menu.
+  proc action(self: UICommand): SEL
+    ## Returns the responder selector invoked by a command.
+  proc commandWithTitle(
+    class: typedesc[UICommand], x: NSString, image: ID, action: SEL,
+    propertyList: ID
+  ): UICommand
+    ## Creates a responder command when UIKit omits its suggested Paste.
+  proc convertRect(self: UIView, x: CGRect, fromView: UIView): NSRect
+    ## Converts the original editor bounds to the interaction host.
   proc actionWithTitle(
     class: typedesc[UIAction], x: NSString, image: ID, identifier: ID,
     handler: pointer
@@ -62,6 +77,16 @@ objc:
     ## Creates an action and copies its handler block.
   proc addCompletion(self: ID, x: pointer)
     ## Adds a copied block to the UIKit dismissal animator.
+
+proc objc_setAssociatedObject(
+  obj: ID, key: pointer, value: ID, policy: uint
+) {.importc, cdecl, raises: [].}
+  ## Retains the presentation identifier on its responder command.
+
+proc objc_getAssociatedObject(obj: ID, key: pointer): ID {.
+  importc, cdecl, raises: []
+.}
+  ## Retrieves the presentation that supplied a responder command.
 
 proc objc_storeWeak(location: ptr ID, value: ID): ID {.
   importc, cdecl, raises: []
@@ -90,6 +115,34 @@ proc performAction(action: cint, generation: uint) =
   windyIosDismissTextEditMenu()
   callback(action)
 
+proc windyIosPerformMenuPaste*(responder, sender: ID): bool =
+  ## Suppresses stale commands and dispatches a current menu's Paste once.
+  let generation = objc_getAssociatedObject(sender, pasteGenerationKey.addr)
+  if generation.int != 0 and
+    generation.NSNumber.unsignedIntegerValue() != editMenu.generation:
+      return true
+  if not editMenu.hasPasteResponder or editMenu.callback == nil or
+    (editMenu.actions and (1.cuint shl PasteAction)) == 0:
+      return false
+  let host = objc_loadWeakRetained(editMenu.host.addr)
+  defer: host.release()
+  if host.int != responder.int:
+    return false
+  performAction(PasteAction, editMenu.generation)
+  true
+
+proc suggestedPaste(items: NSArray): ID =
+  ## Finds UIKit's original paste command within its suggested submenus.
+  for i in 0'u ..< items.count():
+    let item = items.objectAtIndex(i)
+    if item.isKindOfClass(UIMenu.getClass()):
+      let paste = suggestedPaste(item.UIMenu.children())
+      if paste.int != 0:
+        return paste
+    elif item.isKindOfClass(UICommand.getClass()) and
+      item.UICommand.action().int == s"paste:".int:
+        return item
+
 proc actionSelected(
   handler: ptr ObjcBlock[ActionCapture], item: UIAction
 ) {.cdecl.} =
@@ -107,6 +160,18 @@ proc menuForConfiguration(
   let items = NSMutableArray.arrayWithCapacity(ActionTitles.len.uint)
   for action, title in ActionTitles:
     if (editMenu.actions and (1.cuint shl action)) == 0:
+      continue
+    if action == PasteAction and editMenu.hasPasteResponder:
+      var paste = suggestedPaste(suggestedActions)
+      if paste.int == 0:
+        paste = UICommand.commandWithTitle(
+          @title, ID(0), s"paste:", ID(0)
+        ).ID
+      const RetainNonatomic = 1'u
+      objc_setAssociatedObject(
+        paste, pasteGenerationKey.addr, configuration.identifier(), RetainNonatomic
+      )
+      items.addObject(paste)
       continue
     var handler: ObjcBlock[ActionCapture]
     handler.initBlock(cast[pointer](actionSelected), (action.cint, generation))
@@ -166,13 +231,17 @@ proc initializeDelegate(): bool {.raises: [].} =
 
 proc windyIosShowTextEditMenu*(
   host: pointer, x, y, width, height: float64, actions: cuint,
-  callback: MenuAction
+  callback: MenuAction, pasteResponder: pointer = nil
 ): cint {.raises: [].} =
   ## Presents the selection menu without taking keyboard ownership.
   if not NSThread.isMainThread():
     return 0
   windyIosDismissTextEditMenu()
-  let view = cast[UIView](host)
+  let
+    originalView = cast[UIView](host)
+    view =
+      if pasteResponder == nil: originalView
+      else: cast[UIView](pasteResponder)
   if view.window().int == 0 or callback == nil or (actions and ActionMask) == 0 or
     not initializeDelegate():
       return 0
@@ -193,13 +262,16 @@ proc windyIosShowTextEditMenu*(
     origin: CGPoint(x: x, y: y),
     size: CGSize(width: max(1.0, width), height: max(1.0, height))
   )
+  editMenu.hasPasteResponder = pasteResponder != nil
+  if editMenu.hasPasteResponder:
+    editMenu.bounds = view.convertRect(editMenu.bounds, originalView)
   editMenu.actions = actions and ActionMask
   editMenu.callback = callback
   let configuration = UIEditMenuConfiguration.configurationWithIdentifier(
     NSNumber.numberWithUnsignedInteger(editMenu.generation).ID,
     CGPoint(
-      x: x + editMenu.bounds.size.width / 2,
-      y: y + editMenu.bounds.size.height / 2
+      x: editMenu.bounds.origin.x + editMenu.bounds.size.width / 2,
+      y: editMenu.bounds.origin.y + editMenu.bounds.size.height / 2
     )
   )
   editMenu.interaction.presentEditMenuWithConfiguration(configuration)

@@ -5,8 +5,6 @@ type UIButton = distinct int
 const TouchUpInside = 1'u shl 6
 
 objc:
-  proc children(self: UIMenu): NSArray
-    ## Borrows the actions in the native menu.
   proc title(self: UIAction): NSString
     ## Borrows an action's display title.
   proc buttonWithType(class: typedesc[UIButton], x: int): UIButton
@@ -81,11 +79,35 @@ autoreleasepool:
   button.sendActionsForControlEvents(TouchUpInside)
   doAssert actionCount == 1
 
+  let
+    responder = UIView.new()
+    systemCommand = UICommand.commandWithTitle(@"Paste", ID(0), s"paste:", ID(0))
+    group = NSMutableArray.arrayWithCapacity(1)
+    suggestions = NSMutableArray.arrayWithCapacity(1)
+  defer: responder.release()
+  group.addObject(systemCommand.ID)
+  suggestions.addObject(UIMenu.menuWithChildren(group.int.NSArray).ID)
+  discard objc_storeWeak(editMenu.host.addr, responder.ID)
+  editMenu.hasPasteResponder = true
+  editMenu.callback = recordAction
+  editMenu.actions = 1'u32 shl PasteAction
+  let current = UIEditMenuConfiguration.configurationWithIdentifier(
+    NSNumber.numberWithUnsignedInteger(editMenu.generation).ID, CGPoint()
+  )
+  let paste = editMenuDelegate.editMenuInteraction(
+    interaction, current, suggestions.int.NSArray
+  ).children().objectAtIndex(0)
+  doAssert paste.UICommand.action().int == s"paste:".int
+  doAssert windyIosPerformMenuPaste(responder.ID, paste)
+  doAssert actionCount == 2 and lastAction == PasteAction
+  doAssert windyIosPerformMenuPaste(responder.ID, paste)
+  doAssert actionCount == 2
+
   editMenu.callback = recordAction
   let generation = editMenu.generation
   windyIosDismissTextEditMenu()
   performAction(3, generation)
-  doAssert actionCount == 1
+  doAssert actionCount == 2
   doAssert editMenuDelegate.editMenuInteraction(
     interaction, configuration, NSArray.array()
   ).children().count() == 0

@@ -310,6 +310,27 @@ autoreleasepool:
   drainMainQueue()
   doAssert simulatedResponder.acquisitions == 2
 
+  echo "Testing that a delayed paste cannot follow focus to another field."
+  for clear in [false, true]:
+    let
+      host = UIView.new()
+      previous = newEditor(cls).retain()
+    defer:
+      previous.release()
+      host.release()
+    host.addSubview(previous.UIView)
+    discard windyIosSetTextKeyboardVisible(1)
+    doAssert windyIosPasteResponder(cast[pointer](host)) == cast[pointer](previous)
+    editor.receivedPaste = true
+    if clear:
+      publishEditor(host, "")
+      doAssert windyIosPasteResponder(cast[pointer](host)) == nil
+    publishEditor(host, if clear: "composer" else: "another")
+    doAssert textView.int != previous.int
+    previous.insertText(@"late clipboard")
+    doAssert textView.text.isEqualToString(@"draft")
+    doAssert observedTextEdits.len == 0
+
   echo "Testing native text edits and software keyboard commands."
   checkNativeEdits(cls)
 

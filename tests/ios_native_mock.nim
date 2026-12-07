@@ -61,6 +61,16 @@ proc setNativeTextInputState*(state: TextInputState) =
   ## Records the editor published for native keyboard and IME services.
   textInput = state
 
+proc pasteNativeTextInput*(): bool =
+  ## Replaces the active selection with the mock clipboard string.
+  if not keyboardVisible or textInput.id.len == 0 or clipboard.len == 0:
+    return false
+  callbacks.onTextEdit(TextInputEdit(
+    kind: ReplaceText, start: textInput.selectionStart,
+    length: textInput.selectionEnd - textInput.selectionStart, text: clipboard
+  ))
+  true
+
 proc dismissNativeTextEditMenu*() =
   ## Invalidates the simulated native menu without changing keyboard state.
   textMenuCallback = nil

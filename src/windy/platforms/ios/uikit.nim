@@ -150,6 +150,10 @@ proc nativeClipboardText*(): string =
   autoreleasepool:
     result = $UIPasteboard.generalPasteboard().string()
 
+proc pasteNativeTextInput*(): bool =
+  ## Applies UIKit's Paste action to the focused native text input.
+  windyIosPasteText(cast[pointer](nativeView))
+
 proc setNativeClipboardText*(text: string) =
   ## Copies a Nim string to the system clipboard.
   autoreleasepool:
@@ -289,7 +293,8 @@ proc showNativeTextEditMenu*(
   result = windyIosShowTextEditMenu(
     cast[pointer](nativeView), bounds.x.float64 / scale,
     bounds.y.float64 / scale, bounds.w.float64 / scale,
-    bounds.h.float64 / scale, mask, nativeTextMenuAction
+    bounds.h.float64 / scale, mask, nativeTextMenuAction,
+    windyIosPasteResponder(cast[pointer](nativeView))
   ) != 0
   if not result:
     textMenuCallback = nil
@@ -556,6 +561,11 @@ proc handlePresses(
         (modifiers and (ControlModifier or CommandModifier)) == 0 and
         (textControl or ($key.characters()).len > 0) and
         usage notin {0x29, 0x39, 0x46 .. 0x52, 0xe0 .. 0xe7}
+    # Leave a focused UITextView's paste shortcut in UIKit's responder chain.
+    if windyIosPasteShortcut(usage, modifiers) and
+      windyIosPasteResponder(cast[pointer](nativeView)) != nil:
+        forwarded.addObject(ID(press.int))
+        continue
     if not (forwardText and textControl) and callbacks.onKey != nil:
       callbacks.onKey(usage, action, modifiers)
     if forwardText:

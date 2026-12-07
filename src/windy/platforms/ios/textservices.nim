@@ -1,7 +1,11 @@
-import std/sets, ../../common, ../apple/foundation, protocols, textranges, uidefs
+import
+  std/sets, ../../common, ../apple/foundation,
+  clipboard, editmenus, protocols, textranges, uidefs
 
 const
   CommandModifier = 1'u shl 20
+  PasteKey = 0x19
+  ShortcutModifiers = 0xf'u shl 17
   ControlModifier = 1'u shl 18
   ReturnKeyDefault = 0
   ReturnKeyDone = 9
@@ -30,6 +34,8 @@ type
     synchronizing, publishing, updatingMarkedText: bool
     keyboardWanted, keyboardNeedsReacquire, keyboardAcquisitionFailed: bool
     keyboardRetryUsed, keyboardRetryPending: bool
+    pasteSender: ID
+    receivedPaste: bool
     keyboardGeneration: uint
     keyboardFrame: CGRect
     editCallback: NativeTextEdit
@@ -275,6 +281,47 @@ proc hitEditor(
   ## Lets the application's own controls receive pointer input.
   false
 
+proc windyIosPasteResponder*(host: pointer): pointer =
+  ## Borrows the focused text responder belonging to the given host.
+  if textInputActive and editor.keyboardWanted and
+    editor.fieldIdentity.length > 0 and
+    textView.int.UIView.superview().int == cast[int](host) and
+    textView.int.UIResponder.isFirstResponder():
+      return cast[pointer](textView.int)
+
+proc windyIosPasteText*(host: pointer): bool =
+  ## Lets UITextView paste text into its selection and publish the native edit.
+  if windyIosPasteResponder(host) == nil or
+    not UIPasteboard.generalPasteboard().hasStrings():
+      return false
+  editor.receivedPaste = true
+  var parent = objc_super(
+    receiver: textView.ID, super_class: UITextView.getClass()
+  )
+  let send = cast[proc(parent: ptr objc_super, cmd: SEL, sender: ID) {.
+    cdecl
+  .}](objc_msgSendSuper)
+  send(parent.addr, s"paste:", editor.pasteSender)
+  true
+
+proc pasteEditor(self: UITextView, cmd: SEL, sender: ID) {.cdecl.} =
+  ## Offers the standard Paste gesture to the application's editing hooks.
+  if self.int != textView.int or not textInputActive or
+    not editor.keyboardWanted or not self.int.UIResponder.isFirstResponder():
+      return
+  let previousSender = editor.pasteSender
+  editor.pasteSender = sender
+  defer: editor.pasteSender = previousSender
+  if windyIosPerformMenuPaste(self.ID, sender):
+    return
+  let key = editor.keyCallback
+  if key != nil:
+    key(PasteKey, 1, CommandModifier)
+    let hardwareCommand = 0xe3 in editor.routedKeys or 0xe7 in editor.routedKeys
+    key(PasteKey, 0, if hardwareCommand: CommandModifier else: 0)
+  else:
+    discard windyIosPasteText(cast[pointer](self.int.UIView.superview()))
+
 proc editorAction(
   self: UITextView, cmd, action: SEL, sender: ID
 ): bool {.cdecl.} =
@@ -282,6 +329,11 @@ proc editorAction(
   if self.isSecureTextEntry() and
     action.int in [s"copy:".int, s"cut:".int, s"select:".int, s"selectAll:".int]:
       return false
+  if action.int == s"paste:".int and self.int == textView.int and
+    textInputActive and editor.keyboardWanted and
+    (UIPasteboard.generalPasteboard().hasStrings() or
+      windyIosHasClipboardImage() != 0):
+      return true
   var parent = objc_super(receiver: self.int.ID, super_class: UITextView.getClass())
   let send = cast[proc(parent: ptr objc_super, cmd, action: SEL, sender: ID): bool {.
     cdecl
@@ -333,6 +385,10 @@ proc deleteEditorText(self: UITextView, cmd: SEL) {.cdecl.} =
   send(parent.addr, cmd)
   self.publishChanges()
 
+proc windyIosPasteShortcut*(usage: int, modifiers: uint): bool =
+  ## Recognizes unmodified Command-V without treating Caps Lock as a modifier.
+  usage == PasteKey and (modifiers and ShortcutModifiers) == CommandModifier
+
 proc forwardedPresses(self: UITextView, presses: NSSet, pressed: bool): NSSet =
   ## Routes application shortcuts and preserves UIKit's native text behavior.
   if self.int != textView.int:
@@ -351,15 +407,19 @@ proc forwardedPresses(self: UITextView, presses: NSSet, pressed: bool): NSSet =
       returnKey = usage in [0x28, 0x58] and self.markedTextRange().int == 0
       control = usage in [0x29, 0x2b]
       release = not pressed and usage in editor.routedKeys
-    if key.int != 0 and editor.keyCallback != nil and
-        (shortcut or modifier or navigation or returnKey or control or release):
-      if pressed:
-        editor.routedKeys.incl usage
-      else:
-        editor.routedKeys.excl usage
-      editor.keyCallback(usage.cint, pressed.cint, flags)
+    # UIKit recognizes Command-V on its own responder as a user paste gesture.
+    let systemPaste = usage == PasteKey and
+      ((pressed and windyIosPasteShortcut(usage, flags) and
+        self.int.UIResponder.isFirstResponder()) or (not pressed and not release))
+    if key.int == 0 or editor.keyCallback == nil or systemPaste or
+      not (shortcut or modifier or navigation or returnKey or control or release):
+        forwarded.addObject(press.int.ID)
+        continue
+    if pressed:
+      editor.routedKeys.incl usage
     else:
-      forwarded.addObject(press.int.ID)
+      editor.routedKeys.excl usage
+    editor.keyCallback(usage.cint, pressed.cint, flags)
   forwarded
 
 proc editorPresses(
@@ -390,6 +450,7 @@ proc registerTextViewClass(): Class =
     if not class_addMethod(cls, s(selector), cast[IMP](handler), encoding):
       raise newException(WindyError, "Could not register selector: " & selector)
   add("pointInside:withEvent:", "B@:{CGPoint=dd}@", hitEditor)
+  add("paste:", "v@:@", pasteEditor)
   add("canPerformAction:withSender:", "B@::@", editorAction)
   add("windyKeyboardFrameChanged:", "v@:@", keyboardFrameChanged)
   add("windyKeyboardHidden:", "v@:@", keyboardHidden)
@@ -488,6 +549,11 @@ proc windyIosSetTextInputState*(
         editor.keyCallback = nil
         editor.synchronizing = false
       return
+    # UIKit can complete a paste after focus moves to another field.
+    if editor.receivedPaste and
+      (not editor.fieldIdentity.isEqualToString(field) or
+        textView.int.UIView.superview().int != view.int):
+        discard newTextView(registerTextViewClass())
     ensureTextView()
     let
       native = textView.int.UIView
