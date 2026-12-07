@@ -80,6 +80,10 @@ proc requestFrame*(window: Window, delayMs = 0) =
   if not window.state.closed:
     native.requestNativeFrame(delayMs)
 
+proc pasteTextInput*(window: Window): bool =
+  ## Pastes with UIKit into the focused field, reporting edits via onTextEdit.
+  not window.state.closed and window.hasFocus and native.pasteNativeTextInput()
+
 proc dismissTextEditMenu*(window: Window) =
   ## Invalidates actions from the window's current native editing menu.
   inc window.textMenuGeneration
