@@ -198,23 +198,24 @@ proc focused*(window: Window): bool =
 include confinement
 include fullscreens
 
-proc closeIme*(window: Window) =
-  if not window.focused:
-    return
-
+proc finishIme(window: Window, context: NSTextInputContext) =
   if window.markedText.int != 0:
     window.inner.contentView.NSTextInputClient.insertText(
       window.markedText.ID,
       kEmptyRange
     )
 
-  let inputContext = window.inner.contentView.inputContext
-  inputContext.discardMarkedText()
+  context.discardMarkedText()
 
   # This should not be required but without this the Pinyin IME candidate
   # window will not close.
-  inputContext.deactivate()
-  inputContext.activate()
+  context.deactivate()
+
+proc closeIme*(window: Window) =
+  if window.focused and window.state.runeInputEnabled:
+    let context = window.inner.contentView.inputContext
+    window.finishIme(context)
+    context.activate()
 
 proc `title=`*(window: Window, title: string) =
   autoreleasepool:
@@ -361,9 +362,17 @@ proc `runeInputEnabled=`*(window: Window, runeInputEnabled: bool) =
   ## Resets the IME once when the window stops accepting text input.
   if window.state.runeInputEnabled == runeInputEnabled:
     return
-  window.state.runeInputEnabled = runeInputEnabled
-  if not runeInputEnabled:
-    window.closeIme()
+  if runeInputEnabled:
+    window.state.runeInputEnabled = true
+    if window.focused:
+      window.inner.contentView.inputContext.activate()
+  else:
+    # Capture the outgoing context before the view stops offering one.
+    let context = if window.focused: window.inner.contentView.inputContext
+                  else: NSTextInputContext(0)
+    window.state.runeInputEnabled = false
+    if context.int != 0:
+      window.finishIme(context)
 
 proc `cursor=`*(window: Window, cursor: Cursor) =
   window.state.cursor = cursor
@@ -1001,6 +1010,15 @@ proc otherMouseUp(self: ID, cmd: SEL, event: NSEvent): ID {.cdecl.} =
 
 include accessibility
 
+proc editorInputContext(self: ID, cmd: SEL): NSTextInputContext {.cdecl.} =
+  # AppKit also queries the first responder on input-source changes, outside keyDown.
+  let window = windows.forNSWindow(self.NSView.window)
+  if window == nil or not window.state.runeInputEnabled:
+    return
+  var parent = objc_super(receiver: self, super_class: WindyView.NSObject.superclass)
+  let send = cast[proc(parent: ptr objc_super, cmd: SEL): NSTextInputContext {.cdecl.}](objc_msgSendSuper)
+  send(addr parent, cmd)
+
 proc hasMarkedText(self: ID, cmd: SEL): bool {.cdecl.} =
   let window = windows.forNSWindow(self.NSView.window)
   if window != nil and window.markedText.int != 0:
@@ -1017,14 +1035,14 @@ proc markedRange(self: ID, cmd: SEL): NSRange {.cdecl.} =
 
 proc selectedRange(self: ID, cmd: SEL): NSRange {.cdecl.} =
   let window = windows.forNSWindow(self.NSView.window)
-  if window != nil and window.markedText.int != 0:
+  if window == nil or not window.state.runeInputEnabled:
+    kEmptyRange
+  elif window.markedText.int != 0:
     NSMakeRange(window.state.imeCursorIndex.uint, 0)
   elif window.hasTextInput:
     window.selectedTextRange
-  elif window != nil:
-    NSMakeRange(window.state.imeCursorIndex.uint, 0)
   else:
-    kEmptyRange
+    NSMakeRange(window.state.imeCursorIndex.uint, 0)
 
 proc setMarkedText(
   self: ID,
@@ -1137,7 +1155,8 @@ proc firstRectForCharacterRange(
 ): NSRect {.cdecl.} =
   ## Places the accent menu and IME candidates on the published caret.
   let window = windows.forNSWindow(self.NSView.window)
-  if window == nil:
+  if window == nil or not window.state.runeInputEnabled:
+    if actualRange != nil: actualRange[] = kEmptyRange
     return
 
   let
@@ -1259,6 +1278,7 @@ proc init() {.raises: [].} =
 
     when defined(useMetal4) or defined(useCpu):
       addClass "WindyView", "NSView", WindyView:
+        addMethod "inputContext", editorInputContext
         addProtocol "NSTextInputClient"
         registerAccessibilityMethods(WindyView)
         addMethod "acceptsFirstResponder", acceptsFirstResponder
@@ -1300,6 +1320,7 @@ proc init() {.raises: [].} =
           addMethod "drawRect:", drawRect
     else:
       addClass "WindyView", "NSOpenGLView", WindyView:
+        addMethod "inputContext", editorInputContext
         addProtocol "NSTextInputClient"
         registerAccessibilityMethods(WindyView)
         addMethod "acceptsFirstResponder", acceptsFirstResponder

@@ -1,4 +1,5 @@
 when defined(macosx):
+  import bumpy
   include ../src/windy/platforms/macos/platform
 
   type
@@ -220,15 +221,54 @@ when defined(macosx):
     window.runeInputEnabled = false
     window.runeInputEnabled = true
     window.runeInputEnabled = true
-    doAssert messages.len == 0
-    window.runeInputEnabled = false
-    window.runeInputEnabled = false
-    doAssert messages == reset
+    doAssert messages == @["activate"]
     messages.setLen(0)
     window.closeIme()
     doAssert messages == reset
+    messages.setLen(0)
+    window.runeInputEnabled = false
+    window.runeInputEnabled = false
+    doAssert messages == @["discardMarkedText", "deactivate"]
+    messages.setLen(0)
+    window.closeIme()
+    doAssert messages.len == 0
 
   testImeReset()
+
+  proc testImeCaret() =
+    let window = newWindow("IME caret", ivec2(320, 200), visible = false)
+    defer: window.close()
+    let view = window.inner.contentView
+    var actual: NSRange
+    template caretFrame(): NSRect =
+      firstRectForCharacterRange(view.ID, s"firstRectForCharacterRange:actualRange:",
+        NSMakeRange(0, 0), addr actual)
+    template checkInactive() =
+      doAssert view.inputContext.int == 0
+      doAssert selectedRange(view.ID, s"selectedRange") == kEmptyRange
+      actual = NSMakeRange(0, 0)
+      doAssert caretFrame() == default(NSRect)
+      doAssert actual == kEmptyRange
+    checkInactive()
+    window.runeInputEnabled = true
+    doAssert view.inputContext.int != 0
+    window.setTextInputState(TextInputState(id: "composer", caret: rect(32, 20, 2, 16)))
+    let
+      first = caretFrame()
+      scale = window.contentScale
+      content = window.inner.contentRectForFrameRect(window.inner.frame)
+    doAssert abs(first.origin.x - (content.origin.x + 32 / scale)) < 0.01
+    doAssert abs(first.origin.y - (content.origin.y + content.size.height - 36 / scale)) < 0.01
+    window.setTextInputState(TextInputState(id: "composer", caret: rect(64, 44, 2, 16)))
+    let moved = caretFrame()
+    doAssert abs(moved.origin.x - first.origin.x - 32 / scale) < 0.01
+    doAssert abs(moved.origin.y - first.origin.y + 24 / scale) < 0.01
+    window.runeInputEnabled = false
+    checkInactive()
+    window.runeInputEnabled = true
+    doAssert view.inputContext.int != 0
+
+  testImeCaret()
 
   proc testNativeTextInput() =
     ## Checks native and legacy insertions remain single Unicode edits.

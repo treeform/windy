@@ -405,6 +405,7 @@ objc:
   proc hide*(class: typedesc[NSCursor])
   proc unhide*(class: typedesc[NSCursor])
   proc discardMarkedText*(self: NSTextInputContext)
+  proc invalidateCharacterCoordinates*(self: NSTextInputContext)
   proc handleEvent*(self: NSTextInputContext, x: NSEvent): bool
   proc deactivate*(self: NSTextInputContext)
   proc activate*(self: NSTextInputContext)

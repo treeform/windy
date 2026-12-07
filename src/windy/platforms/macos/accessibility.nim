@@ -96,6 +96,9 @@ proc setTextInputState*(window: Window, state: TextInputState) =
   let count = window.textInput.text.runeLen
   window.textInput.selectionStart = clamp(state.selectionStart, 0, count)
   window.textInput.selectionEnd = clamp(state.selectionEnd, 0, count)
+  if window.state.runeInputEnabled and
+    (old.id != state.id or old.caret != state.caret):
+    window.inner.contentView.inputContext.invalidateCharacterCoordinates()
   window.notifyTextInput(old)
 
 proc applyTextEdit(window: Window, edit: TextInputEdit) =
