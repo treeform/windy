@@ -140,17 +140,24 @@ emrun examples/basic_triangle.html
 
 Some operations like closing, moving, minimizing and resizing the window do not make sense in the browser, so these are not supported.
 
-### Persistent browser files
+## Persistent files
 
-Import `windy/filesystem` in Emscripten builds to store named binary files in
-IndexedDB. A `BrowserFileStore` selects a database for the current origin.
-Each operation takes a directory name to scope its files. Listing a
-directory reads names, sizes, timestamps, and optional metadata.
+Import `windy/filesystem` to store named binary files on Windows, macOS,
+Linux, and Emscripten. A `FileStore` selects an application store. Each
+operation takes a directory name to scope its files. Listing a directory
+returns typed entries with names, sizes, timestamps, and optional text
+metadata.
+
+On desktop, stores live under the platform's per-user data directory.
+`WINDY_FILE_STORE_DIR` can select another root. Threaded desktop builds
+perform file work on a worker. With threads disabled, desktop operations
+complete synchronously and their results remain available through polling.
+Emscripten uses IndexedDB for the current browser origin.
 
 ```nim
 import windy/filesystem
 
-let files = BrowserFileStore(database: "my-app")
+let files = FileStore(database: "my-app")
 var writing = files.beginFileWrite("documents", "notes.txt", "Hello from Windy!")
 
 # Call this from the application's frame or event loop.
@@ -168,8 +175,8 @@ request lifecycle. A completed response consumes its request.
 `discardFileRequest` releases a pending response while allowing an already
 submitted write to finish.
 
-Applications can pass `BrowserFileLimits` to keep a bounded directory. Each
-write and its oldest-first removals commit in one transaction. Applications
-can also opt into oldest-first reclaim when a write hits the browser quota.
-Browser settings can clear stored files, so offer downloads for files users
-want to keep separately.
+Applications can pass `FileStoreLimits` to keep a bounded directory.
+Replacing a file and enforcing its limits publish together. Browser
+applications can also opt into oldest-first reclaim when a write hits
+the browser quota. Browser settings can clear stored files.
+`downloadBrowserFile` gives users a separate copy.

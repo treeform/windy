@@ -27,6 +27,8 @@ jobs:
     # Run tests.
     - run: nim c tests/test.nim
     - run: nim c tests/manual_inputs.nim
+    - name: Test persistent file storage
+      run: nim r --threads:on tests/test_filesystem.nim
     - name: Test WebSocket protocols
       run: nim r --threads:on tests/test_ws.nim
     - name: Test WebSocket protocols with standard Windows HTTP
