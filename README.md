@@ -139,3 +139,45 @@ emrun examples/basic_triangle.html
 ```
 
 Some operations like closing, moving, minimizing and resizing the window do not make sense in the browser, so these are not supported.
+
+## Persistent files
+
+Import `windy/filesystem` to store named binary files on Windows, macOS,
+Linux, and Emscripten. A `FileStore` selects an application store. Each
+operation takes a directory name to scope its files. Listing a directory
+returns typed entries with names, sizes, timestamps, and optional text
+metadata.
+
+On desktop, stores live under the platform's per-user data directory.
+`WINDY_FILE_STORE_DIR` can select another root. Threaded desktop builds
+perform file work on a worker. With threads disabled, desktop operations
+complete synchronously and their results remain available through polling.
+Emscripten uses IndexedDB for the current browser origin.
+
+```nim
+import windy/filesystem
+
+let files = FileStore(database: "my-app")
+var writing = files.beginFileWrite("documents", "notes.txt", "Hello from Windy!")
+
+# Call this from the application's frame or event loop.
+proc pollSave() =
+  let response = pollFileRequest(writing)
+  if response.ready:
+    if response.error.len > 0:
+      echo response.error
+    else:
+      echo "Saved ", response.data
+```
+
+Use `beginFileList`, `beginFileRead`, and `beginFileRemove` with the same
+request lifecycle. Poll or discard a request on the thread that started it.
+A completed response consumes its request.
+`discardFileRequest` releases a pending response while allowing an already
+submitted write to finish.
+
+Applications can pass `FileStoreLimits` to keep a bounded directory.
+Replacing a file and enforcing its limits publish together. Browser
+applications can also opt into oldest-first reclaim when a write hits
+the browser quota. Browser settings can clear stored files.
+`downloadBrowserFile` gives users a separate copy.

@@ -7,12 +7,16 @@ on:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
 
     steps:
     - uses: actions/checkout@v5
+    - name: Install UnZip for Windows Nim setup
+      if: runner.os == 'Windows'
+      run: choco install unzip --yes --no-progress
     - uses: treeform/setup-nim-action@v6
 
     - name: Install dependencies
@@ -27,6 +31,8 @@ jobs:
     # Run tests.
     - run: nim c tests/test.nim
     - run: nim c tests/manual_inputs.nim
+    - name: Test persistent file storage
+      run: nim r --threads:on tests/test_filesystem.nim
     - name: Test WebSocket protocols
       run: nim r --threads:on tests/test_ws.nim
     - name: Test WebSocket protocols with standard Windows HTTP
@@ -156,6 +162,10 @@ jobs:
     - name: Test WebSocket protocols in Chromium
       if: matrix.os == 'ubuntu-latest'
       run: nim r --threads:on tests/run_all_emscripten.nim --websocket-test
+
+    - name: Test persistent browser files in Chromium
+      if: matrix.os == 'ubuntu-latest'
+      run: nim r --threads:on tests/run_all_emscripten.nim --filesystem-test
 
     # Build Emscripten examples on Ubuntu only.
     - run: nim c -d:emscripten tests/manual_inputs.nim
