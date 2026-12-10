@@ -36,6 +36,7 @@ const Examples = [
 const
   ServerPortNumber = 8080
   ProtocolTest = "test_ws_protocols"
+  FilesystemTest = "test_browser_filesystem"
 
 var browserPassed: Atomic[bool]
 
@@ -94,7 +95,7 @@ proc removeBrowserProfile(profile: string) =
         raise
       sleep(50)
 
-proc runBrowserTest(url, executable: string) =
+proc runBrowserTest(url, executable, testName: string) =
   ## Starts Chromium and waits for the page to report a successful test.
   let profile = createTempDir("windy-browser-", "")
   defer:
@@ -114,17 +115,18 @@ proc runBrowserTest(url, executable: string) =
 
   let deadline = getMonoTime() + initDuration(seconds = 30)
   while not browserPassed.load():
-    doAssert browser.running(), "Chromium exited before the WebSocket test passed"
-    doAssert getMonoTime() < deadline, "Emscripten WebSocket test timed out"
+    doAssert browser.running(), "Chromium exited before " & testName & " passed"
+    doAssert getMonoTime() < deadline, testName & " timed out"
     sleep(20)
-  verifyFixture()
-  echo "Emscripten WebSocket protocols ok"
+  if testName == ProtocolTest:
+    verifyFixture()
+  echo testName, " passed in Chromium"
 
 proc serveEmscriptenDir(
   emscriptenDir: string,
   port: Port,
   urls: seq[string],
-  browser: string
+  browser, testName: string
 ) =
   ## Serves examples or runs the WebSocket test to completion in Chromium.
   resetFixture()
@@ -143,7 +145,9 @@ proc serveEmscriptenDir(
     request.respond(200, headers, body)
   )
 
-  router.get("/websocket-test-passed", proc(request: Request) {.gcsafe.} =
+  let passedPath = if testName == FilesystemTest: "/filesystem-test-passed"
+    else: "/websocket-test-passed"
+  router.get(passedPath, proc(request: Request) {.gcsafe.} =
     request.respond(204, emptyHttpHeaders())
     browserPassed.store(true)
   )
@@ -189,7 +193,7 @@ proc serveEmscriptenDir(
     server.waitUntilReady()
     if browser.len > 0:
       try:
-        runBrowserTest(urls[0], browser)
+        runBrowserTest(urls[0], browser, testName)
       finally:
         server.close()
         joinThread(serverWorker)
@@ -203,7 +207,7 @@ proc serveEmscriptenDir(
     server.serve(port, FixtureHost)
 
 proc findBrowser(): string =
-  ## Finds a Chromium executable for the noninteractive WebSocket test.
+  ## Finds a Chromium executable for the noninteractive browser tests.
   let configured = getEnv("WINDY_BROWSER")
   if configured.len > 0:
     return configured
@@ -228,25 +232,27 @@ proc main() =
   setCurrentDir(rootDir)
 
   if paramCount() > 0 and
-    (paramCount() != 1 or paramStr(1) != "--websocket-test"):
-      quit("Usage: run_all_emscripten [--websocket-test]")
+    (paramCount() != 1 or paramStr(1) notin ["--websocket-test", "--filesystem-test"]):
+      quit("Usage: run_all_emscripten [--websocket-test | --filesystem-test]")
   let testOnly = paramCount() == 1
+  let testName = if testOnly and paramStr(1) == "--filesystem-test": FilesystemTest
+    else: ProtocolTest
   var browser: string
   if testOnly:
     when compileOption("threads"):
       browser = findBrowser()
     else:
-      quit("Build with --threads:on to run the browser WebSocket test.")
+      quit("Build with --threads:on to run the browser test.")
 
   let
     port = if testOnly: fixturePort() else: Port(ServerPortNumber)
     rootUrl = fmt"http://{FixtureHost}:{port.uint16}/"
-    testUrl = rootUrl & ProtocolTest & ".html"
-  let testExitCode = execCmd("nim c -d:emscripten tests/" & ProtocolTest & ".nim")
+    testUrl = rootUrl & testName & ".html"
+  let testExitCode = execCmd("nim c -d:emscripten tests/" & testName & ".nim")
   if testExitCode != 0:
     quit(testExitCode)
   if testOnly:
-    serveEmscriptenDir(emscriptenDir, port, @[testUrl], browser)
+    serveEmscriptenDir(emscriptenDir, port, @[testUrl], browser, testName)
     return
 
   echo "=== Windy Emscripten Runner ==="
@@ -272,7 +278,7 @@ proc main() =
     urls.add(url)
 
   echo ""
-  serveEmscriptenDir(emscriptenDir, port, urls & @[testUrl], browser)
+  serveEmscriptenDir(emscriptenDir, port, urls & @[testUrl], browser, testName)
 
 when isMainModule:
   main()

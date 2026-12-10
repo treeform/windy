@@ -157,6 +157,10 @@ jobs:
       if: matrix.os == 'ubuntu-latest'
       run: nim r --threads:on tests/run_all_emscripten.nim --websocket-test
 
+    - name: Test persistent browser files in Chromium
+      if: matrix.os == 'ubuntu-latest'
+      run: nim r --threads:on tests/run_all_emscripten.nim --filesystem-test
+
     # Build Emscripten examples on Ubuntu only.
     - run: nim c -d:emscripten tests/manual_inputs.nim
       if: matrix.os == 'ubuntu-latest'

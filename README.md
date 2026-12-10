@@ -139,3 +139,37 @@ emrun examples/basic_triangle.html
 ```
 
 Some operations like closing, moving, minimizing and resizing the window do not make sense in the browser, so these are not supported.
+
+### Persistent browser files
+
+Import `windy/filesystem` in Emscripten builds to store named binary files in
+IndexedDB. A `BrowserFileStore` selects a database for the current origin.
+Each operation takes a directory name to scope its files. Listing a
+directory reads names, sizes, timestamps, and optional metadata.
+
+```nim
+import windy/filesystem
+
+let files = BrowserFileStore(database: "my-app")
+var writing = files.beginFileWrite("documents", "notes.txt", "Hello from Windy!")
+
+# Call this from the application's frame or event loop.
+proc pollSave() =
+  let response = pollFileRequest(writing)
+  if response.ready:
+    if response.error.len > 0:
+      echo response.error
+    else:
+      echo "Saved ", response.data
+```
+
+Use `beginFileList`, `beginFileRead`, and `beginFileRemove` with the same
+request lifecycle. A completed response consumes its request.
+`discardFileRequest` releases a pending response while allowing an already
+submitted write to finish.
+
+Applications can pass `BrowserFileLimits` to keep a bounded directory. Each
+write and its oldest-first removals commit in one transaction. Applications
+can also opt into oldest-first reclaim when a write hits the browser quota.
+Browser settings can clear stored files, so offer downloads for files users
+want to keep separately.
