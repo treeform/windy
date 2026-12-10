@@ -25,6 +25,15 @@ proc lockFile*(path: string): Handle =
 proc unlockFile*(file: Handle) =
   discard closeHandle(file)
 
+var binaryMode {.importc: "_O_BINARY", header: "<fcntl.h>".}: cint
+
+proc setMode(fd, mode: cint): cint {.importc: "_setmode", header: "<io.h>".}
+
+proc setFileBinary*(file: File) =
+  # The standard temporary file helper opens a text-mode CRT stream on Windows.
+  if setMode(file.getFileHandle().cint, binaryMode) == -1:
+    raise newException(IOError, "Could not open the file in binary mode")
+
 proc syncFile*(file: File) =
   if flushFileBuffers(Handle(file.getOsFileHandle())) == 0:
     raiseOSError(osLastError())

@@ -171,7 +171,8 @@ proc pollSave() =
 ```
 
 Use `beginFileList`, `beginFileRead`, and `beginFileRemove` with the same
-request lifecycle. A completed response consumes its request.
+request lifecycle. Poll or discard a request on the thread that started it.
+A completed response consumes its request.
 `discardFileRequest` releases a pending response while allowing an already
 submitted write to finish.
 

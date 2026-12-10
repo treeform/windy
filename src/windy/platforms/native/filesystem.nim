@@ -114,6 +114,8 @@ proc cleanup(directory: string, files: openArray[StoredFile]) =
 proc flushStream(file: File): cint {.importc: "fflush", header: "<stdio.h>".}
 
 proc writeBytes(file: File, bytes: string) =
+  when defined(windows):
+    platform.setFileBinary(file)
   if bytes.len > 0 and file.writeBuffer(unsafeAddr bytes[0], bytes.len) != bytes.len:
     raise newException(IOError, "Could not write the entire file")
   if flushStream(file) != 0:

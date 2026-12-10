@@ -6,7 +6,7 @@ const
   Store = FileStore(database: "windy-native-files")
   OtherStore = FileStore(database: "windy-native-files-other")
   Directory = "records"
-  Binary = "\x00\xff\x00Windy\x80"
+  Binary = "\x00\xff\x00Windy\x80\x0a\x0d\x1a"
   Metadata = "Binary file 雪"
   PortableName = "../CON\\replay:🐊.bin"
 
