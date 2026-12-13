@@ -46,6 +46,14 @@ EM_JS(int, get_canvas_height, (), {
 });
 
 EM_JS(void, setup_windy_runtime, (), {
+  // Emscripten reads deltaX before deltaMode. Read the mode first so Firefox
+  // preserves the device's line units when it populates the wheel event.
+  if (Module.canvas) {
+    Module.canvas.addEventListener('wheel', function(event) {
+      void event.deltaMode;
+    }, { capture: true, passive: true });
+  }
+
   if (Module.canvas && !Module.canvas.windyContextHandlerAdded) {
     Module.canvas.addEventListener("webglcontextlost", function(e) {
       console.error("WebGL context lost. You will need to reload the page.");
@@ -276,7 +284,8 @@ EM_JS(void, set_local_storage, (const char* key, const char* value), {
 });
 
 EM_JS(const char*, get_platform, (), {
-  var s = navigator.platform || "";
+  var s = (navigator.userAgentData && navigator.userAgentData.platform) ||
+          navigator.platform || "";
   var len = lengthBytesUTF8(s) + 1;
   var buf = _malloc(len);
   stringToUTF8(s, buf, len);

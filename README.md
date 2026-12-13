@@ -53,6 +53,29 @@ while not window.closeRequested:
 
 [Check out more examples here.](https://github.com/treeform/windy/tree/master/examples)
 
+## Scroll input
+
+On Windows, one wheel notch in `window.scrollDelta` reports the user's
+configured number of lines (vertical) or characters (horizontal). Positive Y
+scrolls up and positive X scrolls right. Partial notches accumulate within
+the frame. For the one-page setting, Windy estimates the number of visible
+rows or columns using an 8 by 16 logical-pixel text cell.
+
+Web builds select the coordinate convention of the host at runtime. On Mac,
+a precise scroll of one CSS pixel has the same magnitude as one native AppKit
+point. A Mac line-mode event uses the default AppKit line step of ten
+points. WebKit can report a coarse notch as 40 CSS pixels. Its pixel-mode
+events do not identify the device, so Windy preserves the reported distance
+for both mice and trackpads. On Windows, a three-line wheel event and
+Chromium's corresponding 100-pixel event both produce three Windy units. Browser acceleration
+and mouse settings can change the delta delivered for a physical gesture.
+
+To compare against a stock Windows multiline edit control, run
+`nim r -d:useCpu tests/test_windows_wheel.nim` on Windows. The benchmark
+prints the control's movement in lines alongside Windy's delta for identical
+wheel messages. To test DOM pixel, line and page events for each host in
+Chromium, run `nim r --threads:on tests/run_all_emscripten.nim --wheel-test`.
+
 ## Tray icons
 
 `showTrayIcon(image, tooltip, onClick, menu)` shows one icon;

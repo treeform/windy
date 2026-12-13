@@ -29,6 +29,11 @@ jobs:
         nimby install mummy
 
     # Run tests.
+    - name: Compare wheel input with a native Windows edit control
+      if: matrix.os == 'windows-latest'
+      run: nim r -d:useCpu tests/test_windows_wheel.nim
+    - run: nim r -d:useCpu tests/test_macos_wheel.nim
+      if: matrix.os == 'macos-latest'
     - run: nim c tests/test.nim
     - run: nim c tests/manual_inputs.nim
     - name: Test persistent file storage
@@ -166,6 +171,10 @@ jobs:
     - name: Test persistent browser files in Chromium
       if: matrix.os == 'ubuntu-latest'
       run: nim r --threads:on tests/run_all_emscripten.nim --filesystem-test
+
+    - name: Test wheel input in Chromium
+      if: matrix.os == 'ubuntu-latest'
+      run: nim r --threads:on tests/run_all_emscripten.nim --wheel-test
 
     # Build Emscripten examples on Ubuntu only.
     - run: nim c -d:emscripten tests/manual_inputs.nim

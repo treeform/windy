@@ -932,6 +932,20 @@ proc handleRune(window: Window, rune: Rune) =
 proc handleTextInput(window: Window, text: string) =
   handleTextInputTemplate(text)
 
+proc wheelUnitsPerDetent(window: Window, horizontal: bool): float32 =
+  let setting = if horizontal: SPI_GETWHEELSCROLLCHARS else: SPI_GETWHEELSCROLLLINES
+  var units: UINT
+  if SystemParametersInfoW(setting, 0, units.addr, 0) == 0:
+    return 3 # Windows default for both axes.
+  if units == WHEEL_PAGESCROLL:
+    # Windy windows have no text grid. Estimate page size using an 8 by 16
+    # logical-pixel text cell, independent of the monitor's DPI.
+    let
+      client = window.size
+      page = if horizontal: client.x.float32 / 8 else: client.y.float32 / 16
+    return page / max(1'f32, window.contentScale)
+  units.float32
+
 proc getClipboardString*(): string
 
 proc wndProc(
@@ -1069,17 +1083,18 @@ proc wndProc(
       # Re-apply the current cursor
       window.cursor = window.state.cursor
       return TRUE
-  of WM_MOUSEWHEEL:
-    let hiword = HIWORD(wParam)
-    window.state.perFrame.scrollDelta += vec2(0, hiword.float32 / wheelDelta)
-    if window.onScroll != nil:
-      window.onScroll()
-    return 0
-  of WM_MOUSEHWHEEL:
-    let hiword = HIWORD(wParam)
-    window.state.perFrame.scrollDelta += vec2(hiword.float32 / wheelDelta, 0)
-    if window.onScroll != nil:
-      window.onScroll()
+  of WM_MOUSEWHEEL, WM_MOUSEHWHEEL:
+    let
+      horizontal = uMsg == WM_MOUSEHWHEEL
+      detents = HIWORD(wParam).float32 / wheelDelta
+      delta = detents * window.wheelUnitsPerDetent(horizontal)
+    if delta != 0:
+      if horizontal:
+        window.state.perFrame.scrollDelta.x += delta
+      else:
+        window.state.perFrame.scrollDelta.y += delta
+      if window.onScroll != nil:
+        window.onScroll()
     return 0
   of WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_XBUTTONDOWN,
     WM_LBUTTONUP, WM_RBUTTONUP, WM_MBUTTONUP, WM_XBUTTONUP:
@@ -1496,8 +1511,7 @@ proc mouseDelta*(window: Window): IVec2 =
   window.state.perFrame.mouseDelta
 
 proc scrollDelta*(window: Window): Vec2 =
-  # Match macOS's public scroll scale while preserving fractional wheel steps.
-  window.state.perFrame.scrollDelta * 10
+  window.state.perFrame.scrollDelta
 
 proc runeInputEnabled*(window: Window): bool =
   window.state.runeInputEnabled
