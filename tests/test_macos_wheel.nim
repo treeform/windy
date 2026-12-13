@@ -1,11 +1,13 @@
 ## Compare the same wheel events in Windy and a stock AppKit scroll view.
 when defined(macosx):
-  include ../src/windy/platforms/macos/platform
-  import std/monotimes
+  import std/[monotimes, times], windy, windy/platforms/macos/macdefs
 
-  type NSScrollView = distinct NSView
+  type
+    NSScrollView = distinct NSView
+    CATransaction = distinct NSObject
 
   objc:
+    proc initWithFrame(self: NSView, x: NSRect): NSView
     proc eventWithCGEvent(class: typedesc[NSEvent], x: pointer): NSEvent
     proc scrollWheel(self: NSView, x: NSEvent)
     proc setHasVerticalScroller(self: NSScrollView, x: bool)
@@ -16,6 +18,7 @@ when defined(macosx):
     proc addSubview(self: NSView, x: NSView)
     proc scrollPoint(self: NSView, x: NSPoint)
     proc layoutSubtreeIfNeeded(self: NSView)
+    proc flush(class: typedesc[CATransaction])
     proc runUntilDate(self: NSRunLoop, x: NSDate)
 
   proc CGEventCreateScrollWheelEvent2(source: pointer, units, axes: uint32,
@@ -25,7 +28,7 @@ when defined(macosx):
   proc main() =
     let
       window = newWindow("Windy wheel benchmark", ivec2(320, 200), visible = false)
-      view = window.inner.contentView
+      view = window.nativeView
       scroller = NSScrollView.alloc().NSView.initWithFrame(view.bounds).NSScrollView
       document = NSView.alloc().initWithFrame(NSMakeRect(0, 0, 2000, 2000))
     defer:
@@ -39,6 +42,8 @@ when defined(macosx):
     view.layoutSubtreeIfNeeded()
     document.scrollPoint(NSMakePoint(500, 500))
 
+    # Commit the clip view layout before measuring its first wheel event.
+    CATransaction.flush()
     var calls = 0
     window.onScroll = proc() = inc calls
     for (precise, y, x) in [(false, 1, -1), (false, -1, 1),
