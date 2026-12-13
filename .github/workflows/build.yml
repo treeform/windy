@@ -41,6 +41,9 @@ jobs:
     - name: Test WebSocket protocols with Linux direct display
       if: matrix.os == 'ubuntu-latest'
       run: WINDY_TEST_BACKENDS=fbdev,drm nim r --threads:on tests/test_ws.nim
+    - name: Compare wheel input with a native Windows edit control
+      if: matrix.os == 'windows-latest'
+      run: nim r -d:useCpu tests/test_windows_wheel.nim
     - name: Test native event waiting
       if: matrix.os != 'ubuntu-latest'
       run: nim r -d:useCpu tests/test_waits.nim
@@ -58,6 +61,8 @@ jobs:
       run: |
         nim r tests/test_images_macos.nim
         nim r -d:useCpu tests/test_images_macos.nim
+    - run: nim r -d:useCpu tests/test_macos_wheel.nim
+      if: matrix.os == 'macos-latest'
     - run: nim r tests/test_mouse_positions_macos.nim
       if: matrix.os == 'macos-latest'
     - name: Test native iOS input
@@ -166,6 +171,10 @@ jobs:
     - name: Test persistent browser files in Chromium
       if: matrix.os == 'ubuntu-latest'
       run: nim r --threads:on tests/run_all_emscripten.nim --filesystem-test
+
+    - name: Test wheel input in Chromium
+      if: matrix.os == 'ubuntu-latest'
+      run: nim r --threads:on tests/run_all_emscripten.nim --wheel-test
 
     # Build Emscripten examples on Ubuntu only.
     - run: nim c -d:emscripten tests/manual_inputs.nim
