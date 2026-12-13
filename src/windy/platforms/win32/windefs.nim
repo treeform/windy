@@ -353,6 +353,9 @@ const
   WS_EX_TOPMOST* = 0x00000008
   WS_EX_LAYERED* = 0x00080000
   WS_EX_TRANSPARENT* = 0x00000020
+  SPI_GETWHEELSCROLLLINES* = 0x0068'u32
+  SPI_GETWHEELSCROLLCHARS* = 0x006C'u32
+  WHEEL_PAGESCROLL* = UINT.high
   WM_NULL* = 0x0000
   WM_CREATE* = 0x0001
   WM_DESTROY* = 0x0002
@@ -773,6 +776,12 @@ proc TranslateMessage*(
 proc DispatchMessageW*(
   lpMsg: LPMSG
 ): LRESULT {.dynlib: "User32".}
+
+proc SystemParametersInfoW*(
+  uiAction, uiParam: UINT,
+  pvParam: pointer,
+  fWinIni: UINT
+): BOOL {.dynlib: "User32".}
 
 proc GetActiveWindow*(): HWND {.dynlib: "User32".}
 
