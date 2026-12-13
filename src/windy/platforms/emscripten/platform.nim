@@ -68,8 +68,20 @@ type
     onOpen, onClose: Callback
     onMessage: WebSocketMessageCallback
 
-let
-  platform = $get_platform()
+type WheelPlatform = enum
+  wpOther, wpMac, wpWindows
+
+proc wheelPlatform(): WheelPlatform =
+  proc free(buffer: cstring) {.importc, header: "<stdlib.h>".}
+  let
+    buffer = get_platform()
+    name = ($buffer).toLowerAscii()
+  free(buffer)
+  if name.startsWith("mac"): wpMac
+  elif name.startsWith("win"): wpWindows
+  else: wpOther
+
+let hostWheelPlatform = wheelPlatform()
 
 var
   quitRequested*: bool
@@ -830,16 +842,29 @@ proc onWheel(eventType: cint, wheelEvent: ptr EmscriptenWheelEvent, userData: po
   ## Handle browser wheel events with OS-specific normalization.
   let window = cast[Window](userData)
 
-  # macOS and Linux both report deltaMode 0 (DOM_DELTA_PIXEL) but with
-  # very different magnitudes. Use a flat OS-based multiplier instead.
-  let scale =
-    if "Mac" in platform: -1.0f
-    else: 0.2f
-  let
-    x = wheelEvent.deltaX.float32 * scale
-    y = wheelEvent.deltaY.float32 * scale
-
-  window.state.perFrame.scrollDelta += vec2(x, y)
+  var delta = vec2(wheelEvent.deltaX.float32, wheelEvent.deltaY.float32)
+  if hostWheelPlatform == wpWindows:
+    case wheelEvent.deltaMode
+    of 0: # Chromium maps three configured lines to 100 CSS pixels on Windows.
+      delta *= 3'f32 / 100
+    of 1: discard # Already in lines or characters.
+    of 2: # Match the Win32 page estimate in logical 8 by 16 text cells.
+      delta *= vec2(get_window_width().float32 / 8, get_window_height().float32 / 16)
+    else: return 0
+    # WM_MOUSEWHEEL is positive up and WM_MOUSEHWHEEL is positive right.
+    delta.y = -delta.y
+  else:
+    case wheelEvent.deltaMode
+    of 0: discard # CSS pixels.
+    of 1:
+      # NSScrollView moves ten points per line by default.
+      delta *= (if hostWheelPlatform == wpMac: 10'f32 else: 16'f32)
+    of 2: delta *= vec2(get_window_width().float32, get_window_height().float32)
+    else: return 0
+    # A precise AppKit scrolling point is one Windy unit. Both AppKit axes
+    # run opposite to the DOM, including when natural scrolling is enabled.
+    delta *= (if hostWheelPlatform == wpMac: -1'f32 else: 0.2'f32)
+  window.state.perFrame.scrollDelta += delta
   if window.onScroll != nil:
     window.onScroll()
   return 1

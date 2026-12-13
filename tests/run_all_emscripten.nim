@@ -37,6 +37,7 @@ const
   ServerPortNumber = 8080
   ProtocolTest = "test_ws_protocols"
   FilesystemTest = "test_browser_filesystem"
+  WheelTest = "test_browser_wheel"
 
 var browserPassed: Atomic[bool]
 
@@ -101,10 +102,14 @@ proc runBrowserTest(url, executable, testName: string) =
   defer:
     removeBrowserProfile(profile)
 
+  var args = @["--headless", "--disable-gpu", "--log-level=3", "--no-first-run",
+    "--disable-background-networking", "--user-data-dir=" & profile]
+  if testName == WheelTest:
+    # Window creation requires WebGL even though this input test never draws.
+    args.add(["--enable-unsafe-swiftshader", "--force-device-scale-factor=2"])
+  args.add(url)
   let browser = startProcess(
-    executable,
-    args = ["--headless", "--disable-gpu", "--log-level=3", "--no-first-run",
-      "--disable-background-networking", "--user-data-dir=" & profile, url],
+    executable, args = args,
     options = {poParentStreams}
   )
   defer:
@@ -145,7 +150,9 @@ proc serveEmscriptenDir(
     request.respond(200, headers, body)
   )
 
-  let passedPath = if testName == FilesystemTest: "/filesystem-test-passed"
+  let passedPath = case testName
+    of FilesystemTest: "/filesystem-test-passed"
+    of WheelTest: "/wheel-test-passed"
     else: "/websocket-test-passed"
   router.get(passedPath, proc(request: Request) {.gcsafe.} =
     request.respond(204, emptyHttpHeaders())
@@ -231,12 +238,14 @@ proc main() =
     setCurrentDir(startDir)
   setCurrentDir(rootDir)
 
-  if paramCount() > 0 and
-    (paramCount() != 1 or paramStr(1) notin ["--websocket-test", "--filesystem-test"]):
-      quit("Usage: run_all_emscripten [--websocket-test | --filesystem-test]")
+  let usage = "Usage: run_all_emscripten [--websocket-test | --filesystem-test | --wheel-test]"
+  if paramCount() > 1: quit(usage)
   let testOnly = paramCount() == 1
-  let testName = if testOnly and paramStr(1) == "--filesystem-test": FilesystemTest
-    else: ProtocolTest
+  let testName = case (if testOnly: paramStr(1) else: "")
+    of "", "--websocket-test": ProtocolTest
+    of "--filesystem-test": FilesystemTest
+    of "--wheel-test": WheelTest
+    else: quit(usage)
   var browser: string
   if testOnly:
     when compileOption("threads"):
