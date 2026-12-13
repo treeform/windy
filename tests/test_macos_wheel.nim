@@ -46,8 +46,12 @@ when defined(macosx):
     CATransaction.flush()
     var calls = 0
     window.onScroll = proc() = inc calls
-    for (precise, y, x) in [(false, 1, -1), (false, -1, 1),
-                             (true, 12, -4), (true, -12, 4)]:
+    # AppKit can lock a diagonal wheel gesture to its predominant axis.
+    const samples = [
+      (false, 1, 0), (false, -1, 0), (false, 0, -1), (false, 0, 1),
+      (true, 12, 0), (true, -12, 0), (true, 0, -4), (true, 0, 4)
+    ]
+    for (precise, y, x) in samples:
       autoreleasepool:
         let
           # CGScrollEventUnit uses zero for pixels and one for lines.
@@ -73,6 +77,6 @@ when defined(macosx):
             break
           doAssert getMonoTime() < deadline, "AppKit moved " & $stock & ", expected " & $expected
           NSRunLoop.currentRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
-    doAssert calls == 4
+    doAssert calls == samples.len
 
   main()

@@ -1,9 +1,12 @@
 ## Run with nim r -d:useCpu tests/test_windows_wheel.nim on Windows.
 when defined(windows):
-  import std/strutils, windy, windy/platforms/win32/[utils, windefs]
+  import std/[strutils, widestrs], windy, windy/platforms/win32/windefs
 
   const
-    EmLineScroll = 0x00b6
+    EmSetSel = 0x00b1
+    EmScrollCaret = 0x00b7
+    EmGetLineCount = 0x00ba
+    EmLineIndex = 0x00bb
     EmGetFirstVisibleLine = 0x00ce
     EsMultiline = 0x0004
     EsAutoVscroll = 0x0040
@@ -21,23 +24,32 @@ when defined(windows):
   proc main() =
     let
       window = newWindow("Windy wheel benchmark", ivec2(320, 240),
-        visible = false, vsync = false)
+        vsync = false)
       lines = wheelSetting(SPI_GETWHEELSCROLLLINES)
       chars = wheelSetting(SPI_GETWHEELSCROLLCHARS)
     defer: window.close()
 
-    # A separate, stock multiline EDIT processes its own WM_MOUSEWHEEL messages.
+    # Use the normal child-control setup so USER32 lays out and scrolls the text.
     let
-      editClass = "EDIT".wstr()
-      edit = CreateWindowExW(0, cast[LPCWSTR](editClass[0].unsafeAddr), nil,
-        WS_POPUP or WS_VSCROLL or EsMultiline or EsAutoVscroll, 0, 0, 320, 480,
-        0, 0, GetModuleHandleW(nil), nil)
+      editClass = newWideCString("EDIT")
+      edit = CreateWindowExW(0, cast[LPCWSTR](editClass[0].addr), nil,
+        WS_CHILD or WS_VISIBLE or WS_VSCROLL or EsMultiline or EsAutoVscroll,
+        0, 0, 320, 240, window.getHWND, 0, GetModuleHandleW(nil), nil)
     doAssert edit != 0
     defer: discard DestroyWindow(edit)
-    let content = "line\r\n".repeat(240).wstr()
-    doAssert SetWindowTextW(edit, cast[LPWSTR](content[0].unsafeAddr)) != 0
-    discard SendMessageW(edit, EmLineScroll, 0, 120)
-    doAssert firstLine(edit) == 120
+    let content = newWideCString("line\r\n".repeat(240))
+    doAssert SetWindowTextW(edit, cast[LPWSTR](content[0].addr)) != 0
+    let
+      rowCount = SendMessageW(edit, EmGetLineCount, 0, 0)
+      middle = SendMessageW(edit, EmLineIndex, rowCount div 2, 0)
+    doAssert rowCount >= 240 and middle > 0, "EDIT row count=" & $rowCount
+    discard SetFocus(edit)
+    discard SendMessageW(edit, EmSetSel, middle, middle)
+    discard SendMessageW(edit, EmScrollCaret, 0, 0)
+    pollEvents()
+    let first = firstLine(edit)
+    echo "EDIT fixture: ", rowCount, " rows, first visible row=", first
+    doAssert first in 10 .. rowCount.int - 30, "EDIT needs room to scroll both ways"
 
     var observed: seq[Vec2]
     window.onScroll = proc() =
