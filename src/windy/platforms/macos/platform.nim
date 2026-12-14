@@ -1693,22 +1693,32 @@ proc newWindow*(
           .arrayByAddingObject(NSPasteboardTypeTIFF.ID)
       )
     else:
-      let
-        pixelFormatAttribs = [
-          NSOpenGLPFADoubleBuffer,
-          NSOpenGLPFASampleBuffers, if msaa != msaaDisabled: 1 else: 0,
-          NSOpenGLPFASamples, msaa.uint32,
-          NSOpenGLPFAAccelerated,
-          NSOpenGLPFADoubleBuffer,
-          NSOpenGLPFAColorSize, 32,
-          NSOpenGLPFAAlphaSize, 8,
-          NSOpenGLPFADepthSize, depthBits.uint32,
-          NSOpenGLPFAStencilSize, stencilBits.uint32,
-          NSOpenGLPFAOpenGLProfile, openGlProfile,
-          0
-        ]
+      let pixelFormatAttribs = [
+        NSOpenGLPFAAccelerated,
+        NSOpenGLPFADoubleBuffer,
+        NSOpenGLPFASampleBuffers, if msaa != msaaDisabled: 1 else: 0,
+        NSOpenGLPFASamples, msaa.uint32,
+        NSOpenGLPFAColorSize, 32,
+        NSOpenGLPFAAlphaSize, 8,
+        NSOpenGLPFADepthSize, depthBits.uint32,
+        NSOpenGLPFAStencilSize, stencilBits.uint32,
+        NSOpenGLPFAOpenGLProfile, openGlProfile,
+        0
+      ]
+      var pixelFormat = NSOpenGLPixelFormat.alloc().initWithAttributes(
+        pixelFormatAttribs[0].unsafeAddr
+      )
+      if pixelFormat.int == 0:
+        # Retry without requiring acceleration. Passing nil to NSOpenGLView
+        # would silently select a legacy context on Macs without a GPU.
         pixelFormat = NSOpenGLPixelFormat.alloc().initWithAttributes(
-          pixelFormatAttribs[0].unsafeAddr
+          pixelFormatAttribs[1].unsafeAddr
+        )
+      if pixelFormat.int == 0:
+        result.inner.close()
+        raise newException(
+          WindyError,
+          "Unable to create an OpenGL 4.1 core pixel format."
         )
       defer:
         pixelFormat.ID.release()

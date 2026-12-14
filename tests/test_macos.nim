@@ -51,6 +51,12 @@ when defined(macosx):
           window.close()
         window.makeContextCurrent()
         loadExtensions()
+        var major, minor, profile: GLint
+        glGetIntegerv(GL_MAJOR_VERSION, major.addr)
+        glGetIntegerv(GL_MINOR_VERSION, minor.addr)
+        glGetIntegerv(GL_CONTEXT_PROFILE_MASK, profile.addr)
+        doAssert major > 4 or (major == 4 and minor >= 1)
+        doAssert (profile and GL_CONTEXT_CORE_PROFILE_BIT.GLint) != 0
         for size in [ivec2(32, 32), ivec2(96, 64), ivec2(16, 24)]:
           window.size = size
           doAssert not window.visible
