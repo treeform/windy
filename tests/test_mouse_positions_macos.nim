@@ -220,6 +220,30 @@ when defined(macosx):
       )
     doAssert frames == 2 and resizes == 2 and moves == 0
 
+  proc testCapturedMouseDirections() =
+    ## Native relative movement uses the same down-positive Y as pointer positions.
+    let window = newWindow("Captured mouse deltas", ivec2(200, 160), visible = false)
+    defer: window.close()
+    let scale = window.contentScale
+    var moves = 0
+    window.onMouseMove = proc() = inc moves
+    autoreleasepool:
+      for delta in [ivec2(0, -7), ivec2(0, 9), ivec2(-5, 0), ivec2(6, 0)]:
+        let event = NSEvent.mouseEventWithType(
+          5, NSMakePoint(50, 50), 0, 0, window.inner.windowNumber(), 0.ID, 0, 0, 0)
+        let native = CGEventCreateCopy(event.CGEvent())
+        # kCGMouseEventDeltaX / kCGMouseEventDeltaY, in device coordinates.
+        CGEventSetIntegerValueField(native, 4, delta.x.int64)
+        CGEventSetIntegerValueField(native, 5, delta.y.int64)
+        let relative = NSEvent.eventWithCGEvent(native)
+        window.state.perFrame.mouseDelta = ivec2(0)
+        handleMouseDelta(window, relative)
+        CFRelease(native)
+        doAssert window.mouseDelta == (delta.vec2 * scale).ivec2,
+          "Captured delta " & $delta & " became " & $window.mouseDelta
+      doAssert moves == 4
+
+  testCapturedMouseDirections()
   testClickLocations()
   testBackingScalePositions()
   testBackingBeforeMouseEvent()

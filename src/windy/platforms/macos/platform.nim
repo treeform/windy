@@ -454,12 +454,12 @@ proc handleMouseMove(window: Window, location: NSPoint) =
     window.onMouseMove()
 
 proc handleMouseDelta(window: Window, event: NSEvent) =
-  ## Relative deltas while captured. NSEvent deltaY is up-positive.
+  ## NSEvent movement deltas are already down-positive, like window pixels.
   let scale = window.contentScale
   window.updateBackingScale(scale)
   window.state.perFrame.mouseDelta += ivec2(
     round(event.deltaX * scale).int32,
-    round(-event.deltaY * scale).int32
+    round(event.deltaY * scale).int32
   )
   if window.onMouseMove != nil:
     window.onMouseMove()
